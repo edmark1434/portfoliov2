@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900" fill="none">
+  <rect width="1200" height="900" fill="#E8EDFC"/>
+  <path d="M0 650c201-104 355-118 534-48 188 73 380 73 666-50v348H0V650Z" fill="#C5D1F1"/>
+  <path d="M0 0h1200v194c-170 61-330 66-492 8C499 143 301 121 0 254V0Z" fill="#F6F8FF"/>
+  <path d="M281 450h638M379 313v274m221-353v432m221-353v274" stroke="#7186C5" stroke-width="8" stroke-linecap="round" stroke-dasharray="2 24"/>
+  <path d="m374 338 226-82 226 82v244l-226 82-226-82V338Z" fill="#F5F7FF" stroke="#A8B8E5" stroke-width="12"/>
+  <path d="m374 338 226 91 226-91M600 429v235" stroke="#A8B8E5" stroke-width="10"/>
+  <circle cx="374" cy="338" r="39" fill="#4A6CF2"/>
+  <circle cx="826" cy="338" r="39" fill="#879AD1"/>
+  <circle cx="374" cy="582" r="39" fill="#879AD1"/>
+  <circle cx="826" cy="582" r="39" fill="#4A6CF2"/>
+  <circle cx="600" cy="429" r="44" fill="#B7C5EA"/>
+  <circle cx="600" cy="664" r="44" fill="#4A6CF2"/>
+  <rect x="101" y="376" width="126" height="170" rx="63" fill="#F7F8FF" transform="rotate(-12 101 376)"/>
+  <rect x="977" y="369" width="126" height="170" rx="63" fill="#AEBDE6" transform="rotate(12 977 369)"/>
+  <text x="390" y="814" fill="#25345A" font-family="Arial,sans-serif" font-size="32" letter-spacing="8">SYSTEMS IN MOTION</text>
+</svg>

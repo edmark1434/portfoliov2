@@ -1,0 +1,395 @@
+'use client'
+
+import { useRef, useState, type ChangeEvent, type FormEvent } from 'react'
+import { Link } from 'react-router-dom'
+import { useAdminStore, type AdminProfile } from '@/context/admin-store'
+
+export default function AdminProfilePage() {
+  const { state, updateProfile } = useAdminStore()
+  const [form, setForm] = useState<AdminProfile>(state.profile)
+  const [saved, setSaved] = useState(false)
+  const [error, setError] = useState('')
+
+  const photoInputRef = useRef<HTMLInputElement>(null)
+  const resumeInputRef = useRef<HTMLInputElement>(null)
+
+  function updateField<K extends keyof AdminProfile>(
+    key: K,
+    value: AdminProfile[K],
+  ) {
+    setSaved(false)
+    setError('')
+    setForm((prev) => ({ ...prev, [key]: value }))
+  }
+
+  function handlePhotoUpload(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    if (!file) return
+    const reader = new FileReader()
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        updateField('photoUrl', reader.result)
+      }
+    }
+    reader.readAsDataURL(file)
+    event.target.value = ''
+  }
+
+  function handleResumeUpload(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    if (!file) return
+    const reader = new FileReader()
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setSaved(false)
+        setForm((prev) => ({
+          ...prev,
+          resumeFileName: file.name,
+          resumeFileUrl: reader.result as string,
+        }))
+      }
+    }
+    reader.readAsDataURL(file)
+    event.target.value = ''
+  }
+
+  function addSocialLink() {
+    updateField('otherLinks', [...form.otherLinks, { label: '', url: '' }])
+  }
+
+  function updateSocialLink(
+    index: number,
+    key: 'label' | 'url',
+    value: string,
+  ) {
+    const next = form.otherLinks.map((item, i) =>
+      i === index ? { ...item, [key]: value } : item,
+    )
+    updateField('otherLinks', next)
+  }
+
+  function removeSocialLink(index: number) {
+    updateField(
+      'otherLinks',
+      form.otherLinks.filter((_, i) => i !== index),
+    )
+  }
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!form.fullName.trim()) {
+      setError('Full name is required.')
+      return
+    }
+
+    const cleaned: AdminProfile = {
+      ...form,
+      fullName: form.fullName.trim(),
+      professionalTitle: form.professionalTitle.trim(),
+      shortIntroduction: form.shortIntroduction.trim(),
+      aboutMe: form.aboutMe.trim(),
+      location: form.location.trim(),
+      email: form.email.trim(),
+      githubUrl: form.githubUrl.trim(),
+      linkedinUrl: form.linkedinUrl.trim(),
+      otherLinks: form.otherLinks.filter(
+        (l) => l.label.trim() || l.url.trim(),
+      ),
+    }
+
+    updateProfile(cleaned)
+    setForm(cleaned)
+    setSaved(true)
+  }
+
+  return (
+    <div className="admin-stack">
+      <div className="admin-section-header">
+        <div>
+          <p className="admin-eyebrow">Configuration</p>
+          <h2>Profile</h2>
+          <p className="admin-section-desc">
+            Manage your personal information, homepage intro, social links, and resume
+            without editing code.
+          </p>
+        </div>
+        <div className="admin-header-btns">
+          <Link className="admin-btn admin-btn--outline" to="/about">
+            View About Page ↗
+          </Link>
+        </div>
+      </div>
+
+      <form className="admin-stack" onSubmit={handleSubmit}>
+        <section className="admin-card admin-panel admin-form">
+          <p className="admin-eyebrow">Profile Photo</p>
+
+          <div className="admin-profile-photo-row">
+            <div className="admin-profile-photo-frame">
+              <img
+                alt={`${form.fullName || 'Profile'} portrait`}
+                src={form.photoUrl || '/art/portrait-placeholder.svg'}
+              />
+            </div>
+
+            <div className="admin-profile-photo-actions">
+              <input
+                accept="image/*"
+                aria-label="Upload profile photo"
+                className="sr-only"
+                onChange={handlePhotoUpload}
+                ref={photoInputRef}
+                type="file"
+              />
+              <div className="admin-form-actions">
+                <button
+                  className="admin-btn admin-btn--outline"
+                  onClick={() => photoInputRef.current?.click()}
+                  type="button"
+                >
+                  Upload / Change Photo
+                </button>
+                {form.photoUrl !== '/art/portrait-placeholder.svg' && (
+                  <button
+                    className="admin-inline-btn"
+                    onClick={() =>
+                      updateField('photoUrl', '/art/portrait-placeholder.svg')
+                    }
+                    type="button"
+                  >
+                    Reset Placeholder
+                  </button>
+                )}
+              </div>
+              <span className="admin-mono-meta">
+                Recommended: square or 4:5 portrait · PNG, JPEG, WebP, or SVG
+              </span>
+            </div>
+          </div>
+        </section>
+
+        <section className="admin-card admin-panel admin-form">
+          <p className="admin-eyebrow">Personal Information</p>
+
+          <div className="admin-form-grid">
+            <label className="admin-field">
+              <span>Full Name</span>
+              <input
+                onChange={(e) => updateField('fullName', e.target.value)}
+                placeholder="e.g. Edmark"
+                required
+                type="text"
+                value={form.fullName}
+              />
+            </label>
+
+            <label className="admin-field">
+              <span>Professional Title</span>
+              <input
+                onChange={(e) =>
+                  updateField('professionalTitle', e.target.value)
+                }
+                placeholder="e.g. Software Developer · IT Support · Systems"
+                type="text"
+                value={form.professionalTitle}
+              />
+            </label>
+          </div>
+
+          <label className="admin-field">
+            <span>Short Introduction</span>
+            <textarea
+              onChange={(e) =>
+                updateField('shortIntroduction', e.target.value)
+              }
+              placeholder="Concise introduction shown in the homepage hero section."
+              rows={3}
+              value={form.shortIntroduction}
+            />
+          </label>
+
+          <label className="admin-field">
+            <span>About Me</span>
+            <textarea
+              onChange={(e) => updateField('aboutMe', e.target.value)}
+              placeholder="Short summary of your background, education, and what motivates you."
+              rows={4}
+              value={form.aboutMe}
+            />
+          </label>
+
+          <div className="admin-form-grid">
+            <label className="admin-field">
+              <span>Location</span>
+              <input
+                onChange={(e) => updateField('location', e.target.value)}
+                placeholder="e.g. Cebu, Philippines"
+                type="text"
+                value={form.location}
+              />
+            </label>
+
+            <label className="admin-field">
+              <span>Email</span>
+              <input
+                onChange={(e) => updateField('email', e.target.value)}
+                placeholder="you@example.com"
+                type="email"
+                value={form.email}
+              />
+            </label>
+          </div>
+        </section>
+
+        <section className="admin-card admin-panel admin-form">
+          <div className="admin-panel-header">
+            <p className="admin-eyebrow">Social Links</p>
+            <button
+              className="admin-inline-btn"
+              onClick={addSocialLink}
+              type="button"
+            >
+              + Add Other Link
+            </button>
+          </div>
+
+          <div className="admin-form-grid">
+            <label className="admin-field">
+              <span>GitHub URL</span>
+              <input
+                onChange={(e) => updateField('githubUrl', e.target.value)}
+                placeholder="https://github.com/your-username"
+                type="url"
+                value={form.githubUrl}
+              />
+            </label>
+
+            <label className="admin-field">
+              <span>LinkedIn URL</span>
+              <input
+                onChange={(e) => updateField('linkedinUrl', e.target.value)}
+                placeholder="https://www.linkedin.com/in/your-profile/"
+                type="url"
+                value={form.linkedinUrl}
+              />
+            </label>
+          </div>
+
+          {form.otherLinks.length > 0 && (
+            <div className="admin-other-links">
+              <span className="admin-eyebrow">Other Social Links</span>
+              {form.otherLinks.map((link, index) => (
+                <div className="admin-other-link-row" key={index}>
+                  <input
+                    aria-label={`Social link ${index + 1} label`}
+                    onChange={(e) =>
+                      updateSocialLink(index, 'label', e.target.value)
+                    }
+                    placeholder="Label (e.g. X, Portfolio, Medium)"
+                    type="text"
+                    value={link.label}
+                  />
+                  <input
+                    aria-label={`Social link ${index + 1} URL`}
+                    onChange={(e) =>
+                      updateSocialLink(index, 'url', e.target.value)
+                    }
+                    placeholder="https://..."
+                    type="url"
+                    value={link.url}
+                  />
+                  <button
+                    className="admin-inline-btn admin-inline-btn--danger"
+                    onClick={() => removeSocialLink(index)}
+                    type="button"
+                  >
+                    Remove
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
+        <section className="admin-card admin-panel admin-form">
+          <p className="admin-eyebrow">Resume File</p>
+
+          <input
+            accept="application/pdf,.pdf"
+            aria-label="Upload resume PDF"
+            className="sr-only"
+            onChange={handleResumeUpload}
+            ref={resumeInputRef}
+            type="file"
+          />
+
+          <div className="admin-resume-row">
+            <div>
+              <strong>
+                {form.resumeFileName || 'No resume PDF uploaded yet'}
+              </strong>
+              <span className="admin-row-sub">
+                {form.resumeFileName
+                  ? 'PDF attached to your profile workspace.'
+                  : 'Upload a PDF to manage your public CV download.'}
+              </span>
+            </div>
+
+            <div className="admin-form-actions">
+              <button
+                className="admin-btn admin-btn--outline"
+                onClick={() => resumeInputRef.current?.click()}
+                type="button"
+              >
+                Upload Resume PDF
+              </button>
+              {form.resumeFileUrl && (
+                <>
+                  <a
+                    className="admin-btn admin-btn--outline"
+                    download={form.resumeFileName || 'resume.pdf'}
+                    href={form.resumeFileUrl}
+                  >
+                    Download
+                  </a>
+                  <button
+                    className="admin-inline-btn admin-inline-btn--danger"
+                    onClick={() => {
+                      setSaved(false)
+                      setForm((prev) => ({
+                        ...prev,
+                        resumeFileName: '',
+                        resumeFileUrl: '',
+                      }))
+                    }}
+                    type="button"
+                  >
+                    Remove
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+        </section>
+
+        {error && (
+          <div className="admin-alert-banner" role="alert">
+            {error}
+          </div>
+        )}
+
+        {saved && (
+          <div className="admin-saved-banner" role="status">
+            Profile changes saved.
+          </div>
+        )}
+
+        <div className="admin-form-actions">
+          <button className="admin-btn" type="submit">
+            Save Changes
+          </button>
+        </div>
+      </form>
+    </div>
+  )
+}

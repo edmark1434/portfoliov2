@@ -1,0 +1,38 @@
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url))
+const serverEnvPath = path.resolve(__dirname, '../.env')
+const rootEnvPath = path.resolve(__dirname, '../../.env')
+
+function parseEnvFile(filePath) {
+  if (!fs.existsSync(filePath)) return
+  const lines = fs.readFileSync(filePath, 'utf8').split(/\r?\n/)
+  for (const line of lines) {
+    const trimmed = line.trim()
+    if (!trimmed || trimmed.startsWith('#')) continue
+    const eqIndex = trimmed.indexOf('=')
+    if (eqIndex === -1) continue
+    const key = trimmed.slice(0, eqIndex).trim()
+    const rawValue = trimmed.slice(eqIndex + 1).trim()
+    const value = rawValue.replace(/^['"]|['"]$/g, '')
+    if (!(key in process.env)) {
+      process.env[key] = value
+    }
+  }
+}
+
+export function loadServerEnv() {
+  // Prioritize server/.env, then fall back to project root .env if present
+  parseEnvFile(serverEnvPath)
+  parseEnvFile(rootEnvPath)
+}
+
+loadServerEnv()
+
+export const env = {
+  port: Number(process.env.API_PORT || 4000),
+  databaseUrl: process.env.DATABASE_URL || '',
+  seedAdminPassword: process.env.SEED_ADMIN_PASSWORD || '',
+}

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900" fill="none">
+  <rect width="1200" height="900" fill="#DFE7FB"/>
+  <path d="M0 0h1200v238c-174 43-311 28-459-40C591 111 465 89 333 133 224 169 111 253 0 275V0Z" fill="#F2F5FF"/>
+  <circle cx="610" cy="468" r="276" fill="#B8C8F4"/>
+  <circle cx="610" cy="468" r="201" fill="#EAF0FF"/>
+  <circle cx="610" cy="468" r="128" fill="#A5B8E9"/>
+  <path d="M610 323c81 0 146 65 146 145H610V323Z" fill="#4A6CF2"/>
+  <path d="M610 468h146c0 81-65 146-146 146V468Z" fill="#F2F5FF"/>
+  <rect x="139" y="367" width="146" height="205" rx="72" fill="#F2F5FF" transform="rotate(-13 139 367)"/>
+  <rect x="937" y="298" width="112" height="160" rx="56" fill="#A5B8E9" transform="rotate(12 937 298)"/>
+  <path d="M0 735c207-60 374-50 530 8 165 61 320 88 670-14v171H0V735Z" fill="#A9B9E4"/>
+  <text x="414" y="837" fill="#25345A" font-family="Arial,sans-serif" font-size="33" letter-spacing="8">A STUDY IN FORM</text>
+</svg>

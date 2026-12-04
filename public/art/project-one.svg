@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900" fill="none">
+  <rect width="1200" height="900" fill="#E8EDFC"/>
+  <circle cx="962" cy="156" r="265" fill="#B8C8F4"/>
+  <circle cx="962" cy="156" r="183" fill="#F2F5FF"/>
+  <path d="M0 564c177-66 322-95 460-55 119 35 189 142 337 150 138 8 257-61 403-140v381H0V564Z" fill="#A5B8E9"/>
+  <path d="M72 180h401v486H72z" fill="#FFFFFF" transform="rotate(-5 72 180)"/>
+  <path d="M119 230h312v350H119z" fill="#D4DDF8" transform="rotate(-5 119 230)"/>
+  <path d="M160 470c49-85 91-111 141-77 31 21 55 74 83 92v111H160V470Z" fill="#869ACF" transform="rotate(-5 160 470)"/>
+  <path d="M665 325h352v318H665z" fill="#F2F5FF" transform="rotate(5 665 325)"/>
+  <path d="M729 391h225v14H729zM729 430h185v10H729zM729 462h198v10H729z" fill="#526181" transform="rotate(5 729 391)"/>
+  <path d="m964 676 19 41 45 5-33 30 9 45-40-23-40 23 9-45-33-30 45-5 19-41Z" fill="#4A6CF2"/>
+  <text x="84" y="790" fill="#25345A" font-family="Arial,sans-serif" font-size="35" letter-spacing="7">A PLACE FOR GOOD IDEAS</text>
+</svg>

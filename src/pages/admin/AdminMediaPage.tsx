@@ -1,0 +1,571 @@
+'use client'
+
+import { useRef, useState, type ChangeEvent, type DragEvent } from 'react'
+import {
+  MEDIA_FOLDERS,
+  useAdminStore,
+  type AdminMediaAsset,
+  type MediaFileType,
+  type MediaFolder,
+} from '@/context/admin-store'
+
+type SortOption = 'newest' | 'oldest' | 'name' | 'size'
+type ViewMode = 'grid' | 'list'
+
+function formatBytes(bytes: number) {
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`
+}
+
+function detectFileType(file: File): MediaFileType {
+  const mime = file.type.toLowerCase()
+  if (mime.includes('svg')) return 'SVG'
+  if (mime.includes('png')) return 'PNG'
+  if (mime.includes('jpeg') || mime.includes('jpg')) return 'JPEG'
+  if (mime.includes('webp')) return 'WebP'
+  return 'Image'
+}
+
+function readImageFile(
+  file: File,
+  onReady: (dataUrl: string, dimensions: string) => void,
+) {
+  const reader = new FileReader()
+  reader.onload = () => {
+    if (typeof reader.result !== 'string') return
+    const dataUrl = reader.result
+    const img = new Image()
+    img.onload = () => {
+      onReady(dataUrl, `${img.naturalWidth} × ${img.naturalHeight}`)
+    }
+    img.onerror = () => {
+      onReady(dataUrl, 'Unknown')
+    }
+    img.src = dataUrl
+  }
+  reader.readAsDataURL(file)
+}
+
+export default function AdminMediaPage() {
+  const { state, createMediaAsset, updateMediaAsset, deleteMediaAsset } =
+    useAdminStore()
+
+  const uploadInputRef = useRef<HTMLInputElement>(null)
+  const replaceInputRef = useRef<HTMLInputElement>(null)
+
+  const [query, setQuery] = useState('')
+  const [folderFilter, setFolderFilter] = useState<'All' | MediaFolder>('All')
+  const [typeFilter, setTypeFilter] = useState<'All' | MediaFileType>('All')
+  const [sortBy, setSortBy] = useState<SortOption>('newest')
+  const [viewMode, setViewMode] = useState<ViewMode>('grid')
+  const [isDragging, setIsDragging] = useState(false)
+  const [selectedId, setSelectedId] = useState<string | null>(
+    state.media[0]?.id ?? null,
+  )
+  const [copiedId, setCopiedId] = useState<string | null>(null)
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false)
+
+  function getUsageLocations(url: string): string[] {
+    const locations: string[] = []
+    state.projects.forEach((p) => {
+      if (
+        p.coverImage === url ||
+        p.architectureImage === url ||
+        p.gallery.includes(url)
+      ) {
+        locations.push(`Project: ${p.title}`)
+      }
+    })
+    state.labs.forEach((l) => {
+      if (l.diagramImage === url || l.screenshots.includes(url)) {
+        locations.push(`Lab: ${l.title}`)
+      }
+    })
+    state.articles.forEach((a) => {
+      if (a.coverImage === url) {
+        locations.push(`Article: ${a.title}`)
+      }
+    })
+    state.experiences.forEach((e) => {
+      if (e.companyLogo === url) {
+        locations.push(`Experience: ${e.position}`)
+      }
+    })
+    state.education.forEach((ed) => {
+      if (ed.schoolLogo === url) {
+        locations.push(`Education: ${ed.institution}`)
+      }
+    })
+    if (url === '/art/portrait-placeholder.svg') {
+      locations.push('Profile: Home & About Portrait')
+    }
+    return locations
+  }
+
+  function handleFiles(files: FileList | File[]) {
+    const targetFolder: MediaFolder =
+      folderFilter === 'All' ? 'Projects' : folderFilter
+    Array.from(files)
+      .filter((f) => f.type.startsWith('image/'))
+      .forEach((file) => {
+        readImageFile(file, (dataUrl, dimensions) => {
+          const created = createMediaAsset({
+            fileName: file.name,
+            url: dataUrl,
+            folder: targetFolder,
+            fileType: detectFileType(file),
+            sizeBytes: file.size,
+            dimensions,
+          })
+          setSelectedId(created.id)
+        })
+      })
+  }
+
+  function handleUploadChange(event: ChangeEvent<HTMLInputElement>) {
+    if (event.target.files) {
+      handleFiles(event.target.files)
+      event.target.value = ''
+    }
+  }
+
+  function handleDrop(event: DragEvent<HTMLDivElement>) {
+    event.preventDefault()
+    setIsDragging(false)
+    if (event.dataTransfer.files?.length) {
+      handleFiles(event.dataTransfer.files)
+    }
+  }
+
+  function handleReplaceChange(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    if (!file || !selected) return
+    readImageFile(file, (dataUrl, dimensions) => {
+      updateMediaAsset(selected.id, {
+        fileName: file.name,
+        url: dataUrl,
+        fileType: detectFileType(file),
+        sizeBytes: file.size,
+        dimensions,
+      })
+    })
+    event.target.value = ''
+  }
+
+  async function handleCopyUrl(asset: AdminMediaAsset) {
+    try {
+      await navigator.clipboard.writeText(asset.url)
+      setCopiedId(asset.id)
+      window.setTimeout(() => setCopiedId(null), 2000)
+    } catch {
+      setCopiedId(null)
+    }
+  }
+
+  const normalizedQuery = query.trim().toLowerCase()
+
+  const filtered = state.media
+    .filter((asset) => {
+      const matchesFolder =
+        folderFilter === 'All' || asset.folder === folderFilter
+      const matchesType =
+        typeFilter === 'All' || asset.fileType === typeFilter
+      const matchesQuery =
+        !normalizedQuery ||
+        asset.fileName.toLowerCase().includes(normalizedQuery) ||
+        asset.folder.toLowerCase().includes(normalizedQuery) ||
+        asset.url.toLowerCase().includes(normalizedQuery)
+      return matchesFolder && matchesType && matchesQuery
+    })
+    .sort((a, b) => {
+      if (sortBy === 'name') return a.fileName.localeCompare(b.fileName)
+      if (sortBy === 'size') return b.sizeBytes - a.sizeBytes
+      if (sortBy === 'oldest') return a.uploadedAt.localeCompare(b.uploadedAt)
+      return b.uploadedAt.localeCompare(a.uploadedAt)
+    })
+
+  const selected =
+    filtered.find((asset) => asset.id === selectedId) ?? filtered[0] ?? null
+  const selectedUsage = selected ? getUsageLocations(selected.url) : []
+
+  function handleDeleteSelected() {
+    if (!selected) return
+    deleteMediaAsset(selected.id)
+    setConfirmDeleteOpen(false)
+    setSelectedId(null)
+  }
+
+  return (
+    <div className="admin-stack">
+      <div className="admin-section-header">
+        <div>
+          <p className="admin-eyebrow">Content Management</p>
+          <h2>Media Library</h2>
+          <p className="admin-section-desc">
+            Upload, organize, inspect, and copy URLs for portfolio images and diagrams.
+          </p>
+        </div>
+        <div className="admin-header-btns">
+          <input
+            accept="image/*"
+            aria-label="Upload media files"
+            className="sr-only"
+            multiple
+            onChange={handleUploadChange}
+            ref={uploadInputRef}
+            type="file"
+          />
+          <button
+            className="admin-btn"
+            onClick={() => uploadInputRef.current?.click()}
+            type="button"
+          >
+            + Upload Media
+          </button>
+        </div>
+      </div>
+
+      <div
+        className={`admin-dropzone${isDragging ? ' is-dragging' : ''}`}
+        onDragLeave={() => setIsDragging(false)}
+        onDragOver={(e) => {
+          e.preventDefault()
+          setIsDragging(true)
+        }}
+        onDrop={handleDrop}
+      >
+        <p>
+          Drag and drop image files here, or{' '}
+          <button
+            className="admin-inline-btn"
+            onClick={() => uploadInputRef.current?.click()}
+            type="button"
+          >
+            browse your computer
+          </button>
+          .
+        </p>
+        <span className="admin-mono-meta">
+          Uploads into: {folderFilter === 'All' ? 'Projects' : folderFilter} · SVG, PNG, JPEG, WebP
+        </span>
+      </div>
+
+      <div className="admin-card admin-panel">
+        <div
+          aria-label="Filter media by folder"
+          className="admin-filter-row admin-folder-tabs"
+          role="group"
+        >
+          {(['All', ...MEDIA_FOLDERS] as const).map((folder) => (
+            <button
+              aria-pressed={folderFilter === folder}
+              className={`admin-chip${folderFilter === folder ? ' is-active' : ''}`}
+              key={folder}
+              onClick={() => setFolderFilter(folder)}
+              type="button"
+            >
+              {folder}
+            </button>
+          ))}
+        </div>
+
+        <div className="admin-toolbar">
+          <div className="admin-search-wrap">
+            <label className="sr-only" htmlFor="admin-media-search">
+              Search media files
+            </label>
+            <input
+              className="admin-search-input"
+              id="admin-media-search"
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search files by name, folder, or path..."
+              type="search"
+              value={query}
+            />
+          </div>
+
+          <div className="admin-select-group">
+            <label className="sr-only" htmlFor="admin-media-type">
+              Filter by file type
+            </label>
+            <select
+              className="admin-select"
+              id="admin-media-type"
+              onChange={(e) =>
+                setTypeFilter(e.target.value as 'All' | MediaFileType)
+              }
+              value={typeFilter}
+            >
+              <option value="All">All Types</option>
+              <option value="SVG">SVG</option>
+              <option value="PNG">PNG</option>
+              <option value="JPEG">JPEG</option>
+              <option value="WebP">WebP</option>
+            </select>
+
+            <label className="sr-only" htmlFor="admin-media-sort">
+              Sort assets
+            </label>
+            <select
+              className="admin-select"
+              id="admin-media-sort"
+              onChange={(e) => setSortBy(e.target.value as SortOption)}
+              value={sortBy}
+            >
+              <option value="newest">Sort: Newest</option>
+              <option value="oldest">Sort: Oldest</option>
+              <option value="name">Sort: Name (A–Z)</option>
+              <option value="size">Sort: Size (Largest)</option>
+            </select>
+
+            <div aria-label="View mode" className="admin-filter-row" role="group">
+              <button
+                aria-pressed={viewMode === 'grid'}
+                className={`admin-chip${viewMode === 'grid' ? ' is-active' : ''}`}
+                onClick={() => setViewMode('grid')}
+                type="button"
+              >
+                Grid
+              </button>
+              <button
+                aria-pressed={viewMode === 'list'}
+                className={`admin-chip${viewMode === 'list' ? ' is-active' : ''}`}
+                onClick={() => setViewMode('list')}
+                type="button"
+              >
+                List
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {filtered.length === 0 ? (
+          <p className="admin-notif-empty">
+            No media assets match your current filters.
+          </p>
+        ) : viewMode === 'grid' ? (
+          <div className="admin-media-grid">
+            {filtered.map((asset) => {
+              const isSelected = selected?.id === asset.id
+              return (
+                <button
+                  aria-pressed={isSelected}
+                  className={`admin-media-tile${isSelected ? ' is-selected' : ''}`}
+                  key={asset.id}
+                  onClick={() => {
+                    setSelectedId(asset.id)
+                    setConfirmDeleteOpen(false)
+                  }}
+                  type="button"
+                >
+                  <div className="admin-media-thumb">
+                    <img alt={asset.fileName} src={asset.url} />
+                  </div>
+                  <div className="admin-media-caption">
+                    <strong>{asset.fileName}</strong>
+                    <span>
+                      {asset.folder} · {asset.fileType}
+                    </span>
+                  </div>
+                </button>
+              )
+            })}
+          </div>
+        ) : (
+          <div className="admin-table-wrap">
+            <table className="admin-table">
+              <thead>
+                <tr>
+                  <th>Preview</th>
+                  <th>File Name</th>
+                  <th>Folder</th>
+                  <th>Type</th>
+                  <th>Size</th>
+                  <th>Dimensions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filtered.map((asset) => {
+                  const isSelected = selected?.id === asset.id
+                  return (
+                    <tr
+                      className={isSelected ? 'admin-row-selected' : undefined}
+                      key={asset.id}
+                      onClick={() => {
+                        setSelectedId(asset.id)
+                        setConfirmDeleteOpen(false)
+                      }}
+                    >
+                      <td className="admin-thumb-cell">
+                        <div className="admin-thumb">
+                          <img alt={asset.fileName} src={asset.url} />
+                        </div>
+                      </td>
+                      <td>
+                        <strong>{asset.fileName}</strong>
+                      </td>
+                      <td>{asset.folder}</td>
+                      <td className="admin-mono-cell">{asset.fileType}</td>
+                      <td className="admin-mono-cell">
+                        {formatBytes(asset.sizeBytes)}
+                      </td>
+                      <td className="admin-mono-cell">{asset.dimensions}</td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {selected && (
+        <section
+          aria-labelledby="selected-asset-heading"
+          className="admin-card admin-panel"
+        >
+          <div className="admin-panel-header">
+            <div>
+              <p className="admin-eyebrow">Selected Asset Details</p>
+              <h2 className="admin-panel-title" id="selected-asset-heading">
+                {selected.fileName}
+              </h2>
+            </div>
+            <span className="admin-mono-meta">
+              Uploaded {selected.uploadedAt}
+            </span>
+          </div>
+
+          <div className="admin-asset-details-grid">
+            <div className="admin-asset-preview">
+              <img alt={selected.fileName} src={selected.url} />
+            </div>
+
+            <div className="admin-asset-info">
+              <dl className="admin-asset-meta-grid">
+                <div>
+                  <dt className="admin-eyebrow">Type</dt>
+                  <dd>{selected.fileType}</dd>
+                </div>
+                <div>
+                  <dt className="admin-eyebrow">Size</dt>
+                  <dd>{formatBytes(selected.sizeBytes)}</dd>
+                </div>
+                <div>
+                  <dt className="admin-eyebrow">Dimensions</dt>
+                  <dd>{selected.dimensions}</dd>
+                </div>
+                <div>
+                  <dt className="admin-eyebrow">Folder</dt>
+                  <dd>
+                    <select
+                      aria-label="Move asset to folder"
+                      className="admin-select admin-select--compact"
+                      onChange={(e) =>
+                        updateMediaAsset(selected.id, {
+                          folder: e.target.value as MediaFolder,
+                        })
+                      }
+                      value={selected.folder}
+                    >
+                      {MEDIA_FOLDERS.map((folder) => (
+                        <option key={folder} value={folder}>
+                          {folder}
+                        </option>
+                      ))}
+                    </select>
+                  </dd>
+                </div>
+              </dl>
+
+              <div className="admin-asset-url-row">
+                <span className="admin-eyebrow">URL</span>
+                <code className="admin-asset-url">
+                  {selected.url.startsWith('data:')
+                    ? `${selected.url.slice(0, 64)}…`
+                    : selected.url}
+                </code>
+              </div>
+
+              <div className="admin-asset-usage">
+                <span className="admin-eyebrow">Used In</span>
+                {selectedUsage.length === 0 ? (
+                  <p className="admin-mono-meta">Unused asset — safe to delete</p>
+                ) : (
+                  <ul className="admin-preview-list">
+                    {selectedUsage.map((loc) => (
+                      <li key={loc}>{loc}</li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+
+              <input
+                accept="image/*"
+                aria-label="Replace selected media asset"
+                className="sr-only"
+                onChange={handleReplaceChange}
+                ref={replaceInputRef}
+                type="file"
+              />
+
+              {confirmDeleteOpen ? (
+                <div className="admin-confirm-bar">
+                  <div>
+                    <strong>Delete “{selected.fileName}”?</strong>
+                    <span>
+                      {selectedUsage.length > 0
+                        ? `Warning: currently referenced in ${selectedUsage.length} place(s).`
+                        : 'This asset is currently unused.'}
+                    </span>
+                  </div>
+                  <div className="admin-form-actions">
+                    <button
+                      className="admin-btn admin-btn--danger"
+                      onClick={handleDeleteSelected}
+                      type="button"
+                    >
+                      Confirm Delete
+                    </button>
+                    <button
+                      className="admin-btn admin-btn--outline"
+                      onClick={() => setConfirmDeleteOpen(false)}
+                      type="button"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="admin-form-actions">
+                  <button
+                    className="admin-btn"
+                    onClick={() => handleCopyUrl(selected)}
+                    type="button"
+                  >
+                    {copiedId === selected.id ? 'Copied URL' : 'Copy URL'}
+                  </button>
+                  <button
+                    className="admin-btn admin-btn--outline"
+                    onClick={() => replaceInputRef.current?.click()}
+                    type="button"
+                  >
+                    Replace
+                  </button>
+                  <button
+                    className="admin-btn admin-btn--outline"
+                    onClick={() => setConfirmDeleteOpen(true)}
+                    type="button"
+                  >
+                    Delete
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        </section>
+      )}
+    </div>
+  )
+}

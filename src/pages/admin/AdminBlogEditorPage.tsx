@@ -1,0 +1,481 @@
+'use client'
+
+import { useState, type ChangeEvent } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import MarkdownContent from '@/components/blog/markdown-content'
+import {
+  useAdminStore,
+  type AdminArticle,
+  type ContentStatus,
+} from '@/context/admin-store'
+import { ARTICLE_CATEGORIES, type ArticleCategory } from '@/data/articles'
+
+function slugify(value: string) {
+  return value
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+}
+
+type ArticleForm = {
+  title: string
+  slug: string
+  excerpt: string
+  coverImage: string
+  content: string
+  category: ArticleCategory
+  tagsText: string
+  status: ContentStatus
+  publishDate: string
+  seoTitle: string
+  seoDescription: string
+}
+
+function toForm(article: AdminArticle): ArticleForm {
+  return {
+    title: article.title,
+    slug: article.slug,
+    excerpt: article.excerpt,
+    coverImage: article.coverImage,
+    content: article.content,
+    category: article.category,
+    tagsText: article.tags.join(', '),
+    status: article.status,
+    publishDate: article.publishDate,
+    seoTitle: article.seoTitle,
+    seoDescription: article.seoDescription,
+  }
+}
+
+export default function AdminBlogEditorPage() {
+  const { id } = useParams()
+  const navigate = useNavigate()
+  const { state, createArticle, updateArticle, deleteArticle } = useAdminStore()
+
+  const existing = id ? state.articles.find((a) => a.id === id) : undefined
+  const isEditing = Boolean(existing)
+
+  const [form, setForm] = useState<ArticleForm>(() =>
+    existing
+      ? toForm(existing)
+      : {
+          title: '',
+          slug: '',
+          excerpt: '',
+          coverImage: '/art/project-one.svg',
+          content:
+            '## Introduction\n\nWrite what you built, configured, or troubleshooted.\n\n```\n# Add commands or code blocks here\n```\n\n## Key Takeaway\n\nSummarize what you learned.',
+          category: 'Development',
+          tagsText: '',
+          status: 'Draft',
+          publishDate: new Date().toISOString().slice(0, 10),
+          seoTitle: '',
+          seoDescription: '',
+        },
+  )
+
+  const [slugTouched, setSlugTouched] = useState(isEditing)
+  const [previewOpen, setPreviewOpen] = useState(false)
+  const [errorMessage, setErrorMessage] = useState('')
+  const [savedNotice, setSavedNotice] = useState('')
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false)
+
+  function handleTitleChange(value: string) {
+    setForm((prev) => ({
+      ...prev,
+      title: value,
+      slug: slugTouched ? prev.slug : slugify(value),
+    }))
+    setErrorMessage('')
+    setSavedNotice('')
+  }
+
+  function handleCoverUpload(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    if (!file) return
+    const reader = new FileReader()
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setForm((prev) => ({ ...prev, coverImage: reader.result as string }))
+      }
+    }
+    reader.readAsDataURL(file)
+  }
+
+  function insertSnippet(snippet: string) {
+    setForm((prev) => ({
+      ...prev,
+      content: `${prev.content}${prev.content.endsWith('\n') || !prev.content ? '' : '\n\n'}${snippet}`,
+    }))
+  }
+
+  function save(targetStatus?: ContentStatus) {
+    if (!form.title.trim()) {
+      setErrorMessage('Article title is required.')
+      return
+    }
+
+    const nextStatus = targetStatus ?? form.status
+    const cleanSlug = slugify(form.slug || form.title) || `article-${Date.now()}`
+    const payload: Omit<AdminArticle, 'id' | 'updatedAt'> = {
+      title: form.title.trim(),
+      slug: cleanSlug,
+      excerpt: form.excerpt.trim(),
+      coverImage: form.coverImage.trim() || '/art/project-one.svg',
+      content: form.content,
+      category: form.category,
+      tags: form.tagsText
+        .split(',')
+        .map((t) => t.trim())
+        .filter(Boolean),
+      status: nextStatus,
+      publishDate: form.publishDate,
+      seoTitle: form.seoTitle.trim() || `${form.title.trim()} — Edmark`,
+      seoDescription: form.seoDescription.trim() || form.excerpt.trim(),
+    }
+
+    setErrorMessage('')
+    setForm((prev) => ({ ...prev, slug: cleanSlug, status: nextStatus }))
+
+    if (existing) {
+      updateArticle(existing.id, payload)
+      setSavedNotice(
+        nextStatus === 'Published'
+          ? 'Article published and updated.'
+          : 'Article saved.',
+      )
+    } else {
+      const created = createArticle(payload)
+      navigate(`/admin/blog/${created.id}/edit`, { replace: true })
+    }
+  }
+
+  function handleDelete() {
+    if (!existing) return
+    deleteArticle(existing.id)
+    navigate('/admin/blog')
+  }
+
+  return (
+    <div className="admin-stack">
+      <div className="admin-editor-topbar">
+        <div className="admin-editor-crumb">
+          <Link className="admin-inline-link" to="/admin/blog">
+            ← Articles
+          </Link>
+          <span aria-hidden="true">/</span>
+          <strong>{isEditing ? form.title || 'Article Editor' : 'Create Article'}</strong>
+        </div>
+
+        <div className="admin-header-btns">
+          <button
+            className="admin-btn admin-btn--outline"
+            onClick={() => save('Draft')}
+            type="button"
+          >
+            Save
+          </button>
+          <button
+            className="admin-btn admin-btn--outline"
+            onClick={() => setPreviewOpen((open) => !open)}
+            type="button"
+          >
+            {previewOpen ? 'Close Preview' : 'Preview'}
+          </button>
+          <button
+            className="admin-btn"
+            onClick={() => save('Published')}
+            type="button"
+          >
+            Publish
+          </button>
+        </div>
+      </div>
+
+      {errorMessage && (
+        <div className="admin-alert-banner" role="alert">
+          {errorMessage}
+        </div>
+      )}
+
+      {savedNotice && (
+        <div className="admin-saved-banner" role="status">
+          {savedNotice}
+        </div>
+      )}
+
+      {previewOpen && (
+        <section
+          aria-label="Article preview"
+          className="admin-card admin-panel admin-preview-panel"
+        >
+          <div className="admin-panel-header">
+            <div>
+              <p className="admin-eyebrow">
+                Preview · {form.category} · {form.publishDate}
+              </p>
+              <h2 className="admin-panel-title">
+                {form.title || 'Untitled Article'}
+              </h2>
+            </div>
+            <span className="admin-mono-meta">/blog/{form.slug || 'slug'}</span>
+          </div>
+
+          {form.excerpt && <p className="admin-section-desc">{form.excerpt}</p>}
+
+          {form.coverImage && (
+            <div className="admin-preview-cover">
+              <img alt="Article cover preview" src={form.coverImage} />
+            </div>
+          )}
+
+          <div className="admin-md-preview">
+            <MarkdownContent content={form.content} />
+          </div>
+        </section>
+      )}
+
+      <div className="admin-editor-grid">
+        <div className="admin-editor-main">
+          <div className="admin-card admin-panel admin-form">
+            <p className="admin-eyebrow">Article Content</p>
+
+            <div className="admin-form-grid">
+              <label className="admin-field">
+                <span>Title</span>
+                <input
+                  onChange={(e) => handleTitleChange(e.target.value)}
+                  placeholder="e.g. How I Configured My First VLAN Lab"
+                  required
+                  type="text"
+                  value={form.title}
+                />
+              </label>
+
+              <label className="admin-field">
+                <span>Slug</span>
+                <input
+                  onChange={(e) => {
+                    setSlugTouched(true)
+                    setForm({ ...form, slug: slugify(e.target.value) })
+                  }}
+                  placeholder="how-i-configured-my-first-vlan-lab"
+                  type="text"
+                  value={form.slug}
+                />
+              </label>
+            </div>
+
+            <label className="admin-field">
+              <span>Excerpt</span>
+              <textarea
+                onChange={(e) => setForm({ ...form, excerpt: e.target.value })}
+                placeholder="Short summary shown on the Notes & Articles listing"
+                rows={2}
+                value={form.excerpt}
+              />
+            </label>
+
+            <div className="admin-field">
+              <span>Cover Image</span>
+              <input
+                onChange={(e) => setForm({ ...form, coverImage: e.target.value })}
+                placeholder="/art/project-one.svg"
+                type="text"
+                value={form.coverImage}
+              />
+              <input
+                accept="image/*"
+                aria-label="Upload article cover image"
+                className="admin-file-input"
+                onChange={handleCoverUpload}
+                type="file"
+              />
+              {form.coverImage && (
+                <div className="admin-upload-preview">
+                  <img alt="Cover preview" src={form.coverImage} />
+                </div>
+              )}
+            </div>
+
+            <div className="admin-field">
+              <span>Content Editor (Markdown)</span>
+              <div
+                aria-label="Markdown formatting shortcuts"
+                className="admin-md-toolbar"
+                role="toolbar"
+              >
+                <button
+                  className="admin-chip"
+                  onClick={() => insertSnippet('## Heading\n\n')}
+                  type="button"
+                >
+                  H2
+                </button>
+                <button
+                  className="admin-chip"
+                  onClick={() => insertSnippet('### Subheading\n\n')}
+                  type="button"
+                >
+                  H3
+                </button>
+                <button
+                  className="admin-chip"
+                  onClick={() => insertSnippet('- List item 1\n- List item 2\n')}
+                  type="button"
+                >
+                  List
+                </button>
+                <button
+                  className="admin-chip"
+                  onClick={() => insertSnippet('```\n# code block\n```\n')}
+                  type="button"
+                >
+                  Code Block
+                </button>
+                <button
+                  className="admin-chip"
+                  onClick={() => insertSnippet('[Link text](https://example.com)')}
+                  type="button"
+                >
+                  Link
+                </button>
+              </div>
+              <textarea
+                className="admin-code-textarea"
+                onChange={(e) => setForm({ ...form, content: e.target.value })}
+                placeholder="Write your article in Markdown..."
+                rows={14}
+                value={form.content}
+              />
+            </div>
+
+            <div className="admin-media-section">
+              <p className="admin-eyebrow">SEO Metadata</p>
+              <div className="admin-form-grid">
+                <label className="admin-field">
+                  <span>SEO Title ({form.seoTitle.length}/60)</span>
+                  <input
+                    onChange={(e) =>
+                      setForm({ ...form, seoTitle: e.target.value })
+                    }
+                    placeholder="Custom search engine title"
+                    type="text"
+                    value={form.seoTitle}
+                  />
+                </label>
+
+                <label className="admin-field">
+                  <span>SEO Description ({form.seoDescription.length}/160)</span>
+                  <input
+                    onChange={(e) =>
+                      setForm({ ...form, seoDescription: e.target.value })
+                    }
+                    placeholder="Concise summary for search results"
+                    type="text"
+                    value={form.seoDescription}
+                  />
+                </label>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <aside className="admin-editor-sidebar">
+          <div className="admin-card admin-panel admin-form">
+            <p className="admin-eyebrow">Article Settings</p>
+
+            <label className="admin-field">
+              <span>Category</span>
+              <select
+                onChange={(e) =>
+                  setForm({
+                    ...form,
+                    category: e.target.value as ArticleCategory,
+                  })
+                }
+                value={form.category}
+              >
+                {ARTICLE_CATEGORIES.map((cat) => (
+                  <option key={cat} value={cat}>
+                    {cat}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="admin-field">
+              <span>Tags (comma-separated)</span>
+              <input
+                onChange={(e) => setForm({ ...form, tagsText: e.target.value })}
+                placeholder="VLAN, Networking, Linux"
+                type="text"
+                value={form.tagsText}
+              />
+            </label>
+
+            <label className="admin-field">
+              <span>Status</span>
+              <select
+                onChange={(e) =>
+                  setForm({ ...form, status: e.target.value as ContentStatus })
+                }
+                value={form.status}
+              >
+                <option value="Draft">Draft</option>
+                <option value="Published">Published</option>
+                <option value="Archived">Archived</option>
+              </select>
+            </label>
+
+            <label className="admin-field">
+              <span>Publish Date</span>
+              <input
+                onChange={(e) =>
+                  setForm({ ...form, publishDate: e.target.value })
+                }
+                type="date"
+                value={form.publishDate}
+              />
+            </label>
+
+            {isEditing && (
+              <div className="admin-danger-zone">
+                {!confirmDeleteOpen ? (
+                  <button
+                    className="admin-inline-btn admin-inline-btn--danger"
+                    onClick={() => setConfirmDeleteOpen(true)}
+                    type="button"
+                  >
+                    Delete Article
+                  </button>
+                ) : (
+                  <div className="admin-danger-confirm">
+                    <p>Remove this article?</p>
+                    <div className="admin-form-actions">
+                      <button
+                        className="admin-btn admin-btn--danger"
+                        onClick={handleDelete}
+                        type="button"
+                      >
+                        Confirm
+                      </button>
+                      <button
+                        className="admin-btn admin-btn--outline"
+                        onClick={() => setConfirmDeleteOpen(false)}
+                        type="button"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </aside>
+      </div>
+    </div>
+  )
+}
