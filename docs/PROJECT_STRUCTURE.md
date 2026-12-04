@@ -43,7 +43,7 @@ This is a Vite + React single-page application written in TypeScript. React Rout
 - There is currently no admin route, CMS, authentication, or admin API in this repository.
 - Do not connect browser components directly to PostgreSQL. Database access belongs in a future server-only module or API.
 - Add schema changes as reversible migrations under `server/migrations`; do not rewrite migrations already applied to shared databases.
-- Store local credentials in `.env`, which is ignored by Git. Keep placeholder values only in `.env.example`.
+- Store local credentials in the project root `.env`, which is ignored by Git. The server loads it from there; keep placeholders only in `.env.example`.
 
 ## Routes
 

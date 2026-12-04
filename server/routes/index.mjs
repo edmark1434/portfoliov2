@@ -38,6 +38,7 @@ import {
 } from '../controllers/labs.controller.mjs'
 import {
   createMediaHandler,
+  createMediaUploadUrlHandler,
   deleteMediaHandler,
   updateMediaHandler,
 } from '../controllers/media.controller.mjs'
@@ -117,6 +118,7 @@ export const routes = [
   compileRoute('DELETE', '/api/certificates/:id', deleteCertificateHandler),
 
   // Media
+  compileRoute('POST', '/api/media/upload-url', createMediaUploadUrlHandler),
   compileRoute('POST', '/api/media', createMediaHandler),
   compileRoute('PATCH', '/api/media/:id', updateMediaHandler),
   compileRoute('DELETE', '/api/media/:id', deleteMediaHandler),

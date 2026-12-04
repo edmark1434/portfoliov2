@@ -20,7 +20,7 @@ export function getPool() {
   if (cachedPool) return cachedPool
   if (!env.databaseUrl) {
     throw new Error(
-      'DATABASE_URL is not configured. Set it in server/.env locally or in Vercel Environment Variables.',
+      'DATABASE_URL is not configured. Set it in the project root .env locally or in Vercel Environment Variables.',
     )
   }
 

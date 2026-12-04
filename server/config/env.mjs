@@ -24,9 +24,9 @@ function parseEnvFile(filePath) {
 }
 
 export function loadServerEnv() {
-  // Prioritize server/.env, then fall back to project root .env if present
-  parseEnvFile(serverEnvPath)
+  // Prefer the project root .env while retaining support for older server/.env files.
   parseEnvFile(rootEnvPath)
+  parseEnvFile(serverEnvPath)
 }
 
 loadServerEnv()
@@ -35,4 +35,7 @@ export const env = {
   port: Number(process.env.API_PORT || 4000),
   databaseUrl: process.env.DATABASE_URL || '',
   seedAdminPassword: process.env.SEED_ADMIN_PASSWORD || '',
+  awsRegion: process.env.AWS_REGION || '',
+  awsS3Bucket: process.env.AWS_S3_BUCKET || process.env.AWS_BUCKET_NAME || '',
+  cloudFrontUrl: process.env.CLOUDFRONT_URL || '',
 }

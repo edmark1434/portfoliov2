@@ -20,6 +20,7 @@ export default function AdminAboutPage() {
       state.profile.photoUrl,
   }))
   const [saved, setSaved] = useState(false)
+  const [uploadError, setUploadError] = useState('')
 
   function handleAboutPhotoUpload(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
@@ -28,7 +29,8 @@ export default function AdminAboutPage() {
     reader.onload = () => {
       if (typeof reader.result === 'string') {
         const url = reader.result
-        createMediaAsset({
+        setUploadError('')
+        void createMediaAsset({
           fileName: file.name,
           url,
           folder: 'Profile',
@@ -41,9 +43,19 @@ export default function AdminAboutPage() {
                 : 'JPEG',
           sizeBytes: file.size,
           dimensions: 'Profile Photo',
-        })
-        setContent((prev) => ({ ...prev, aboutPhotoUrl: url }))
-        setSaved(false)
+        }, file)
+          .then((created) => {
+            setContent((prev) => ({
+              ...prev,
+              aboutPhotoUrl: created.url,
+            }))
+            setSaved(false)
+          })
+          .catch((error: unknown) => {
+            setUploadError(
+              error instanceof Error ? error.message : 'Photo upload failed.',
+            )
+          })
       }
     }
     reader.readAsDataURL(file)
@@ -121,6 +133,11 @@ export default function AdminAboutPage() {
                     onChange={handleAboutPhotoUpload}
                     type="file"
                   />
+                  {uploadError && (
+                    <p className="form-error" role="alert">
+                      {uploadError}
+                    </p>
+                  )}
                   <select
                     aria-label="Choose About photo from Media Library"
                     className="admin-input"

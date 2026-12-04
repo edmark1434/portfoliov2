@@ -27,29 +27,30 @@ function detectFileType(file: File): MediaFileType {
   return 'Image'
 }
 
-function readImageFile(
-  file: File,
-  onReady: (dataUrl: string, dimensions: string) => void,
-) {
-  const reader = new FileReader()
-  reader.onload = () => {
-    if (typeof reader.result !== 'string') return
-    const dataUrl = reader.result
-    const img = new Image()
-    img.onload = () => {
-      onReady(dataUrl, `${img.naturalWidth} × ${img.naturalHeight}`)
+function readImageDimensions(file: File): Promise<string> {
+  const objectUrl = URL.createObjectURL(file)
+  return new Promise((resolve) => {
+    const image = new Image()
+    const finish = (dimensions: string) => {
+      URL.revokeObjectURL(objectUrl)
+      resolve(dimensions)
     }
-    img.onerror = () => {
-      onReady(dataUrl, 'Unknown')
+    image.onload = () => {
+      finish(`${image.naturalWidth} × ${image.naturalHeight}`)
     }
-    img.src = dataUrl
-  }
-  reader.readAsDataURL(file)
+    image.onerror = () => finish('Unknown')
+    image.src = objectUrl
+  })
 }
 
 export default function AdminMediaPage() {
-  const { state, createMediaAsset, updateMediaAsset, deleteMediaAsset } =
-    useAdminStore()
+  const {
+    state,
+    createMediaAsset,
+    replaceMediaAsset,
+    updateMediaAsset,
+    deleteMediaAsset,
+  } = useAdminStore()
 
   const uploadInputRef = useRef<HTMLInputElement>(null)
   const replaceInputRef = useRef<HTMLInputElement>(null)
@@ -60,6 +61,8 @@ export default function AdminMediaPage() {
   const [sortBy, setSortBy] = useState<SortOption>('newest')
   const [viewMode, setViewMode] = useState<ViewMode>('grid')
   const [isDragging, setIsDragging] = useState(false)
+  const [uploadingCount, setUploadingCount] = useState(0)
+  const [uploadError, setUploadError] = useState('')
   const [selectedId, setSelectedId] = useState<string | null>(
     state.media[0]?.id ?? null,
   )
@@ -103,29 +106,49 @@ export default function AdminMediaPage() {
     return locations
   }
 
-  function handleFiles(files: FileList | File[]) {
+  async function handleFiles(files: FileList | File[]) {
     const targetFolder: MediaFolder =
       folderFilter === 'All' ? 'Projects' : folderFilter
-    Array.from(files)
-      .filter((f) => f.type.startsWith('image/'))
-      .forEach((file) => {
-        readImageFile(file, (dataUrl, dimensions) => {
-          const created = createMediaAsset({
-            fileName: file.name,
-            url: dataUrl,
-            folder: targetFolder,
-            fileType: detectFileType(file),
-            sizeBytes: file.size,
-            dimensions,
-          })
+    const selectedFiles = Array.from(files)
+    const imageFiles = selectedFiles.filter((file) =>
+      file.type.startsWith('image/'),
+    )
+    setUploadError(
+      imageFiles.length === selectedFiles.length
+        ? ''
+        : 'Only image files can be uploaded here.',
+    )
+    setUploadingCount((count) => count + imageFiles.length)
+    await Promise.all(
+      imageFiles.map(async (file) => {
+        try {
+          const dimensions = await readImageDimensions(file)
+          const created = await createMediaAsset(
+            {
+              fileName: file.name,
+              url: '',
+              folder: targetFolder,
+              fileType: detectFileType(file),
+              sizeBytes: file.size,
+              dimensions,
+            },
+            file,
+          )
           setSelectedId(created.id)
-        })
-      })
+        } catch (error) {
+          setUploadError(
+            error instanceof Error ? error.message : 'Media upload failed.',
+          )
+        } finally {
+          setUploadingCount((count) => Math.max(0, count - 1))
+        }
+      }),
+    )
   }
 
   function handleUploadChange(event: ChangeEvent<HTMLInputElement>) {
     if (event.target.files) {
-      handleFiles(event.target.files)
+      void handleFiles(event.target.files)
       event.target.value = ''
     }
   }
@@ -134,23 +157,28 @@ export default function AdminMediaPage() {
     event.preventDefault()
     setIsDragging(false)
     if (event.dataTransfer.files?.length) {
-      handleFiles(event.dataTransfer.files)
+      void handleFiles(event.dataTransfer.files)
     }
   }
 
-  function handleReplaceChange(event: ChangeEvent<HTMLInputElement>) {
+  async function handleReplaceChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
-    if (!file || !selected) return
-    readImageFile(file, (dataUrl, dimensions) => {
-      updateMediaAsset(selected.id, {
-        fileName: file.name,
-        url: dataUrl,
-        fileType: detectFileType(file),
-        sizeBytes: file.size,
-        dimensions,
-      })
-    })
     event.target.value = ''
+    if (!file || !selected) return
+    if (!file.type.startsWith('image/')) {
+      setUploadError('Only image files can replace a media asset.')
+      return
+    }
+
+    setUploadError('')
+    try {
+      const dimensions = await readImageDimensions(file)
+      await replaceMediaAsset(selected.id, file, dimensions)
+    } catch (error) {
+      setUploadError(
+        error instanceof Error ? error.message : 'Media replacement failed.',
+      )
+    }
   }
 
   async function handleCopyUrl(asset: AdminMediaAsset) {
@@ -247,8 +275,18 @@ export default function AdminMediaPage() {
           .
         </p>
         <span className="admin-mono-meta">
-          Uploads into: {folderFilter === 'All' ? 'Projects' : folderFilter} · SVG, PNG, JPEG, WebP
+          Uploads into: {folderFilter === 'All' ? 'Projects' : folderFilter} · SVG, PNG, JPEG, WebP, GIF, AVIF · max 10 MB
         </span>
+        {uploadingCount > 0 && (
+          <p role="status">
+            Uploading {uploadingCount} image{uploadingCount === 1 ? '' : 's'}…
+          </p>
+        )}
+        {uploadError && (
+          <p className="form-error" role="alert">
+            {uploadError}
+          </p>
+        )}
       </div>
 
       <div className="admin-card admin-panel">

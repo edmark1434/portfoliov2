@@ -16,6 +16,7 @@ export default function AdminLogoLoopPage() {
   const [newHoverColor, setNewHoverColor] = useState('#B38B6D')
   const [newImageUrl, setNewImageUrl] = useState('')
   const [saved, setSaved] = useState(false)
+  const [uploadError, setUploadError] = useState('')
 
   function persist(nextLogos: TechLogoEntry[]) {
     const ordered = nextLogos.map((item, idx) => ({
@@ -40,7 +41,8 @@ export default function AdminLogoLoopPage() {
     reader.onload = () => {
       if (typeof reader.result === 'string') {
         const dataUrl = reader.result
-        createMediaAsset({
+        setUploadError('')
+        void createMediaAsset({
           fileName: file.name,
           url: dataUrl,
           folder: 'Projects',
@@ -53,16 +55,23 @@ export default function AdminLogoLoopPage() {
                 : 'JPEG',
           sizeBytes: file.size,
           dimensions: 'Logo',
-        })
-        if (targetId) {
-          persist(
-            logos.map((l) =>
-              l.id === targetId ? { ...l, imageUrl: dataUrl } : l,
-            ),
-          )
-        } else {
-          setNewImageUrl(dataUrl)
-        }
+        }, file)
+          .then((created) => {
+            if (targetId) {
+              persist(
+                logos.map((l) =>
+                  l.id === targetId ? { ...l, imageUrl: created.url } : l,
+                ),
+              )
+            } else {
+              setNewImageUrl(created.url)
+            }
+          })
+          .catch((error: unknown) => {
+            setUploadError(
+              error instanceof Error ? error.message : 'Logo upload failed.',
+            )
+          })
       }
     }
     reader.readAsDataURL(file)
@@ -116,6 +125,11 @@ export default function AdminLogoLoopPage() {
         <div className="admin-saved-banner" role="status">
           Logo loop updated and synced to the database.
         </div>
+      )}
+      {uploadError && (
+        <p className="form-error" role="alert">
+          {uploadError}
+        </p>
       )}
 
       {/* Add new logo */}

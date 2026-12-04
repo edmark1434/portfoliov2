@@ -340,6 +340,39 @@ function toMediaCmsItem(asset: AdminMediaAsset): CmsItem {
   }
 }
 
+async function uploadMediaFile(file: File, folder: MediaFolder) {
+  const uploadResult = await apiRequest<{
+    uploadUrl: string
+    storageKey: string
+    fileUrl: string
+  }>('/api/media/upload-url', {
+    method: 'POST',
+    body: JSON.stringify({
+      fileName: file.name,
+      mimeType: file.type,
+      sizeBytes: file.size,
+      folder,
+    }),
+  })
+  if (!uploadResult.ok) throw new Error(uploadResult.error)
+
+  const s3Response = await fetch(uploadResult.data.uploadUrl, {
+    method: 'PUT',
+    headers: { 'Content-Type': file.type },
+    body: file,
+  })
+  if (!s3Response.ok) {
+    throw new Error(
+      `S3 upload failed (${s3Response.status}). Check the bucket CORS and upload permissions.`,
+    )
+  }
+
+  return {
+    storageKey: uploadResult.data.storageKey,
+    fileUrl: uploadResult.data.fileUrl,
+  }
+}
+
 function createInitialMedia(): AdminMediaAsset[] {
   return [
     {
@@ -1091,7 +1124,13 @@ type AdminContextValue = {
   deleteCertificate: (id: string) => void
   createMediaAsset: (
     asset: Omit<AdminMediaAsset, 'id' | 'uploadedAt'>,
-  ) => AdminMediaAsset
+    file: File,
+  ) => Promise<AdminMediaAsset>
+  replaceMediaAsset: (
+    id: string,
+    file: File,
+    dimensions: string,
+  ) => Promise<void>
   updateMediaAsset: (
     id: string,
     updates: Partial<Omit<AdminMediaAsset, 'id'>>,
@@ -1826,13 +1865,34 @@ export function AdminStoreProvider({ children }: PropsWithChildren) {
     })
   }
 
-  function createMediaAsset(
+  async function createMediaAsset(
     asset: Omit<AdminMediaAsset, 'id' | 'uploadedAt'>,
-  ): AdminMediaAsset {
+    file: File,
+  ): Promise<AdminMediaAsset> {
+    const upload = await uploadMediaFile(file, asset.folder)
+
+    const createResult = await apiRequest<{
+      id: string
+      uploadedAt: string
+    }>('/api/media', {
+      method: 'POST',
+      body: JSON.stringify({
+        fileName: file.name,
+        storageKey: upload.storageKey,
+        mimeType: file.type,
+        sizeBytes: file.size,
+        folder: asset.folder,
+      }),
+    })
+    if (!createResult.ok) throw new Error(createResult.error)
+
     const newAsset: AdminMediaAsset = {
       ...asset,
-      id: `media-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      uploadedAt: todayStamp(),
+      fileName: file.name,
+      url: upload.fileUrl,
+      sizeBytes: file.size,
+      id: createResult.data.id,
+      uploadedAt: createResult.data.uploadedAt,
     }
     setState((prev) => {
       const nextList = [newAsset, ...prev.media]
@@ -1846,27 +1906,64 @@ export function AdminStoreProvider({ children }: PropsWithChildren) {
         activity: logActivity(prev, 'Uploaded media', newAsset.fileName),
       }
     })
-    void apiRequest<{ id: string }>('/api/media', {
-      method: 'POST',
-      body: JSON.stringify(asset),
-    }).then((res) => {
-      if (res.ok && res.data.id !== newAsset.id) {
-        setState((prev) => {
-          const nextList = prev.media.map((m) =>
-            m.id === newAsset.id ? { ...m, id: res.data.id } : m,
-          )
-          return {
-            ...prev,
-            media: nextList,
-            collections: {
-              ...prev.collections,
-              media: nextList.map(toMediaCmsItem),
-            },
-          }
-        })
+    return newAsset
+  }
+
+  async function replaceMediaAsset(
+    id: string,
+    file: File,
+    dimensions: string,
+  ) {
+    const existing = state.media.find((asset) => asset.id === id)
+    if (!existing) throw new Error('Media asset no longer exists.')
+
+    const upload = await uploadMediaFile(file, existing.folder)
+    const mimeType = file.type
+    const response = await apiRequest(`/api/media/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({
+        fileName: file.name,
+        storageKey: upload.storageKey,
+        url: upload.fileUrl,
+        mimeType,
+        sizeBytes: file.size,
+        folder: existing.folder,
+      }),
+    })
+    if (!response.ok) throw new Error(response.error)
+
+    const updatedAsset = {
+      ...existing,
+      fileName: file.name,
+      url: upload.fileUrl,
+      fileType:
+        mimeType === 'image/svg+xml'
+          ? 'SVG'
+          : mimeType === 'image/png'
+            ? 'PNG'
+            : mimeType === 'image/jpeg'
+              ? 'JPEG'
+              : mimeType === 'image/webp'
+                ? 'WebP'
+                : 'Image',
+      sizeBytes: file.size,
+      dimensions,
+    } satisfies AdminMediaAsset
+
+    setState((prev) => {
+      const nextList = prev.media.map((asset) =>
+        asset.id === id ? updatedAsset : asset,
+      )
+      return {
+        ...prev,
+        media: nextList,
+        collections: {
+          ...prev.collections,
+          media: nextList.map(toMediaCmsItem),
+        },
+        activity: logActivity(prev, 'Replaced media asset', file.name),
       }
     })
-    return newAsset
   }
 
   function updateMediaAsset(
@@ -2224,6 +2321,7 @@ export function AdminStoreProvider({ children }: PropsWithChildren) {
         updateCertificate,
         deleteCertificate,
         createMediaAsset,
+        replaceMediaAsset,
         updateMediaAsset,
         deleteMediaAsset,
         createItem,

@@ -1,10 +1,59 @@
+import { randomUUID } from 'node:crypto'
 import { logAudit } from '../config/db.mjs'
+import {
+  createMediaUploadUrl,
+  getCloudFrontFileUrl,
+  verifyUploadedMedia,
+} from '../config/s3.mjs'
 import * as mediaModel from '../models/media.model.mjs'
 import {
   isAdminAuthorized,
   validateCertificateMediaUpload,
 } from '../utils/certificate-validation.mjs'
 import { isUuid, readJsonBody, sendJson } from '../utils/http.mjs'
+import {
+  isValidMediaStorageKey,
+  normalizeMediaFolder,
+  validateMediaUpload,
+} from '../utils/media-validation.mjs'
+
+function getValidatedMedia(body) {
+  const validation = validateMediaUpload(body)
+  const folder = normalizeMediaFolder(body.folder)
+  if (!validation.valid) return { error: validation.error }
+  if (!folder) return { error: 'Invalid media folder.' }
+  return { ...validation, folder }
+}
+
+export async function createMediaUploadUrlHandler(req, res) {
+  if (!isAdminAuthorized(req)) {
+    sendJson(res, 401, { error: 'Admin authorization required.' })
+    return
+  }
+
+  const body = await readJsonBody(req)
+  const validated = getValidatedMedia(body)
+  if (validated.error) {
+    sendJson(res, 400, { error: validated.error })
+    return
+  }
+
+  if (validated.folder === 'certificates') {
+    const check = validateCertificateMediaUpload({
+      fileName: validated.fileName,
+      mimeType: validated.mimeType,
+      sizeBytes: validated.sizeBytes,
+    })
+    if (!check.valid) {
+      sendJson(res, 400, { error: check.error })
+      return
+    }
+  }
+
+  const storageKey = `${validated.folder}/${randomUUID()}.${validated.extension}`
+  const upload = await createMediaUploadUrl(storageKey, validated.mimeType)
+  sendJson(res, 200, { ...upload, storageKey })
+}
 
 export async function createMediaHandler(req, res) {
   if (!isAdminAuthorized(req)) {
@@ -12,46 +61,115 @@ export async function createMediaHandler(req, res) {
     return
   }
   const body = await readJsonBody(req)
-  if (!body.fileName) {
-    sendJson(res, 400, { error: 'File name is required.' })
+  const validated = getValidatedMedia(body)
+  if (validated.error) {
+    sendJson(res, 400, { error: validated.error })
     return
   }
-  if (String(body.folder || '').toLowerCase() === 'certificates') {
-    const mimeType =
-      body.mimeType ||
-      (body.fileType === 'PDF'
-        ? 'application/pdf'
-        : body.fileType === 'PNG'
-          ? 'image/png'
-          : body.fileType === 'JPEG'
-            ? 'image/jpeg'
-            : body.fileType === 'WebP'
-              ? 'image/webp'
-              : body.fileType === 'SVG'
-                ? 'image/svg+xml'
-                : 'application/octet-stream')
+
+  if (validated.folder === 'certificates') {
     const check = validateCertificateMediaUpload({
-      fileName: body.fileName,
-      mimeType,
-      sizeBytes: body.sizeBytes ?? 0,
+      fileName: validated.fileName,
+      mimeType: validated.mimeType,
+      sizeBytes: validated.sizeBytes,
     })
     if (!check.valid) {
       sendJson(res, 400, { error: check.error })
       return
     }
   }
-  const created = await mediaModel.createMediaAsset(body)
+
+  if (
+    !isValidMediaStorageKey(
+      body.storageKey,
+      validated.folder,
+      validated.mimeType,
+    )
+  ) {
+    sendJson(res, 400, { error: 'Invalid S3 storage key.' })
+    return
+  }
+
+  let uploadedObjectMatches
+  try {
+    uploadedObjectMatches = await verifyUploadedMedia({
+      storageKey: body.storageKey,
+      mimeType: validated.mimeType,
+      sizeBytes: validated.sizeBytes,
+    })
+  } catch (error) {
+    if (error?.$metadata?.httpStatusCode === 404 || error?.name === 'NotFound') {
+      sendJson(res, 400, { error: 'Uploaded file was not found in S3.' })
+      return
+    }
+    throw error
+  }
+  if (!uploadedObjectMatches) {
+    sendJson(res, 400, { error: 'Uploaded file metadata does not match.' })
+    return
+  }
+
+  const fileUrl = getCloudFrontFileUrl(body.storageKey)
+  const created = await mediaModel.createMediaAsset({
+    ...validated,
+    storageKey: body.storageKey,
+    fileUrl,
+  })
   await logAudit('UPLOAD_MEDIA', 'media_assets', created.id, body.fileName, req)
   sendJson(res, 201, created)
 }
 
 export async function updateMediaHandler(req, res, params) {
+  if (!isAdminAuthorized(req)) {
+    sendJson(res, 401, { error: 'Admin authorization required.' })
+    return
+  }
   if (!isUuid(params.id)) {
     sendJson(res, 400, { error: 'Invalid media ID.' })
     return
   }
   const body = await readJsonBody(req)
-  await mediaModel.updateMediaAsset(params.id, body)
+  let updates = body
+  if (body.storageKey) {
+    const validated = getValidatedMedia(body)
+    if (validated.error) {
+      sendJson(res, 400, { error: validated.error })
+      return
+    }
+    if (
+      !isValidMediaStorageKey(
+        body.storageKey,
+        validated.folder,
+        validated.mimeType,
+      )
+    ) {
+      sendJson(res, 400, { error: 'Invalid S3 storage key.' })
+      return
+    }
+    try {
+      const uploadedObjectMatches = await verifyUploadedMedia({
+        storageKey: body.storageKey,
+        mimeType: validated.mimeType,
+        sizeBytes: validated.sizeBytes,
+      })
+      if (!uploadedObjectMatches) {
+        sendJson(res, 400, { error: 'Uploaded file metadata does not match.' })
+        return
+      }
+    } catch (error) {
+      if (error?.$metadata?.httpStatusCode === 404 || error?.name === 'NotFound') {
+        sendJson(res, 400, { error: 'Uploaded file was not found in S3.' })
+        return
+      }
+      throw error
+    }
+    updates = {
+      ...validated,
+      storageKey: body.storageKey,
+      url: getCloudFrontFileUrl(body.storageKey),
+    }
+  }
+  await mediaModel.updateMediaAsset(params.id, updates)
   sendJson(res, 200, { ok: true })
 }
 

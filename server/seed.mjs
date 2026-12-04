@@ -65,7 +65,7 @@ async function seed() {
   const databaseUrl = env.databaseUrl
   if (!databaseUrl) {
     throw new Error(
-      'DATABASE_URL is not set. Create server/.env from server/.env.example and configure PostgreSQL.',
+      'DATABASE_URL is not set. Create the project root .env from .env.example and configure PostgreSQL.',
     )
   }
 

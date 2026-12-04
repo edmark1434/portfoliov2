@@ -39,6 +39,8 @@ npm run db:migrate:create -- add-a-description
 
 See [Database migrations](docs/DATABASE_MIGRATIONS.md) for rollback instructions and migration conventions.
 
+Media uploads use private S3 storage with CloudFront delivery. Configure the AWS settings in `.env` and follow [S3 media uploads](docs/S3_MEDIA_UPLOADS.md).
+
 ## Project documentation
 
 - [Project structure](docs/PROJECT_STRUCTURE.md)

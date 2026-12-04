@@ -109,20 +109,31 @@ export default function AdminCertificateEditorPage() {
     reader.onload = () => {
       const dataUrl = typeof reader.result === 'string' ? reader.result : ''
       if (!dataUrl) return
-      const createdMedia = createMediaAsset({
+      setUploadError('')
+      void createMediaAsset({
         fileName: file.name,
         url: dataUrl,
         folder: 'Certificates',
         fileType: detectFileType(file.type),
         sizeBytes: file.size,
         dimensions: file.type === 'application/pdf' ? 'PDF Document' : 'Uploaded',
-      })
-      setMediaAssetId(createdMedia.id)
-      setPreviewUrl(dataUrl)
-      setMediaFileName(file.name)
-      setMediaMimeType(file.type)
+      }, file)
+        .then((createdMedia) => {
+          setMediaAssetId(createdMedia.id)
+          setPreviewUrl(createdMedia.url)
+          setMediaFileName(file.name)
+          setMediaMimeType(file.type)
+        })
+        .catch((error: unknown) => {
+          setUploadError(
+            error instanceof Error
+              ? error.message
+              : 'Certificate upload failed.',
+          )
+        })
     }
     reader.readAsDataURL(file)
+    event.target.value = ''
   }
 
   function handleSelectMedia(assetId: string) {

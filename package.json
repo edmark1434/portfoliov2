@@ -9,13 +9,15 @@
     "preview": "vite preview",
     "lint": "eslint .",
     "db:create": "node server/scripts/create-db.mjs",
-    "db:migrate": "node server/scripts/create-db.mjs && node-pg-migrate up -m server/migrations --envPath server/.env",
-    "db:migrate:down": "node-pg-migrate down -m server/migrations --envPath server/.env",
-    "db:migrate:create": "node-pg-migrate create -m server/migrations --envPath server/.env -j mjs",
+    "db:migrate": "node server/scripts/create-db.mjs && node-pg-migrate up -m server/migrations --envPath .env",
+    "db:migrate:down": "node-pg-migrate down -m server/migrations --envPath .env",
+    "db:migrate:create": "node-pg-migrate create -m server/migrations --envPath .env -j mjs",
     "db:seed": "node server/seed.mjs",
     "db:setup": "npm run db:migrate && npm run db:seed"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1184.0",
+    "@aws-sdk/s3-request-presigner": "^3.1184.0",
     "@base-ui/react": "^1.9.0",
     "@hugeicons/core-free-icons": "^4.4.0",
     "@hugeicons/react": "^1.1.10",

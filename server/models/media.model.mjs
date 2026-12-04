@@ -2,31 +2,17 @@ import { pool } from '../config/db.mjs'
 import { formatDateYmd } from '../utils/mappers.mjs'
 
 export async function createMediaAsset(b) {
-  const storageKey = `${String(b.folder || 'general').toLowerCase()}/${Date.now()}-${b.fileName}`
-  const mimeType =
-    b.fileType === 'SVG'
-      ? 'image/svg+xml'
-      : b.fileType === 'PNG'
-        ? 'image/png'
-        : b.fileType === 'JPEG'
-          ? 'image/jpeg'
-          : b.fileType === 'WebP'
-            ? 'image/webp'
-            : b.fileType === 'PDF'
-              ? 'application/pdf'
-              : 'application/octet-stream'
-
   const result = await pool.query(
     `INSERT INTO media_assets (file_name, storage_key, file_url, mime_type, file_size, folder)
      VALUES ($1,$2,$3,$4,$5,$6)
      RETURNING id, created_at`,
     [
       b.fileName,
-      storageKey,
-      b.url || null,
-      mimeType,
-      Number(b.sizeBytes) || 0,
-      String(b.folder || 'general').toLowerCase(),
+      b.storageKey,
+      b.fileUrl,
+      b.mimeType,
+      b.sizeBytes,
+      b.folder,
     ],
   )
   return {
@@ -38,14 +24,20 @@ export async function createMediaAsset(b) {
 export async function updateMediaAsset(id, b) {
   await pool.query(
     `UPDATE media_assets SET
-       file_name = COALESCE($2, file_name),
-       file_url = COALESCE($3, file_url),
-       folder = COALESCE($4, folder)
+       storage_key = COALESCE($2, storage_key),
+       file_name = COALESCE($3, file_name),
+       file_url = COALESCE($4, file_url),
+       mime_type = COALESCE($5, mime_type),
+       file_size = COALESCE($6, file_size),
+       folder = COALESCE($7, folder)
      WHERE id = $1`,
     [
       id,
+      b.storageKey ?? null,
       b.fileName ?? null,
       b.url ?? null,
+      b.mimeType ?? null,
+      b.sizeBytes ?? null,
       b.folder ? String(b.folder).toLowerCase() : null,
     ],
   )
