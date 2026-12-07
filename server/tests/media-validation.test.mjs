@@ -24,6 +24,14 @@ test('validateMediaUpload accepts supported image and PDF metadata', () => {
     }).valid,
     true,
   )
+  assert.equal(
+    validateMediaUpload({
+      fileName: 'animated.gif',
+      mimeType: 'image/gif',
+      sizeBytes: 1024,
+    }).extension,
+    'gif',
+  )
 })
 
 test('validateMediaUpload rejects unsupported, empty, and oversized files', () => {

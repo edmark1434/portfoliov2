@@ -24,6 +24,7 @@ function detectFileType(file: File): MediaFileType {
   if (mime.includes('png')) return 'PNG'
   if (mime.includes('jpeg') || mime.includes('jpg')) return 'JPEG'
   if (mime.includes('webp')) return 'WebP'
+  if (mime.includes('gif')) return 'GIF'
   return 'Image'
 }
 
@@ -340,6 +341,7 @@ export default function AdminMediaPage() {
               <option value="PNG">PNG</option>
               <option value="JPEG">JPEG</option>
               <option value="WebP">WebP</option>
+              <option value="GIF">GIF</option>
             </select>
 
             <label className="sr-only" htmlFor="admin-media-sort">

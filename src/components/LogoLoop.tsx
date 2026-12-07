@@ -1174,12 +1174,12 @@ export const LogoLoop = memo<LogoLoopProps>(
       );
       const contentClass = (item: LogoItem) =>
         cx(
-          'inline-flex items-center rounded text-inherit no-underline transition-[opacity,filter,color] duration-[350ms] ease-[ease] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current motion-reduce:transition-none',
+          'inline-flex items-center rounded text-inherit no-underline transition-[opacity,color] duration-[350ms] ease-[ease] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current motion-reduce:transition-none',
           labels === 'below'
             ? 'flex-col gap-[calc(var(--logoloop-logoHeight)*0.22)]'
             : 'gap-[calc(var(--logoloop-logoHeight)*0.3)]',
           isMuted &&
-            '[filter:grayscale(var(--logoloop-gray))] opacity-[var(--logoloop-dim)] group-hover/item:[filter:none] group-hover/item:opacity-100 group-focus-within/item:[filter:none] group-focus-within/item:opacity-100 group-data-[active]/item:[filter:none] group-data-[active]/item:opacity-100',
+            'opacity-[var(--logoloop-dim)] group-hover/item:opacity-100 group-focus-within/item:opacity-100 group-data-[active]/item:opacity-100',
           item.hoverColor &&
             'group-hover/item:text-[var(--logoloop-item-color)] group-focus-within/item:text-[var(--logoloop-item-color)] group-data-[active]/item:text-[var(--logoloop-item-color)]',
           !isMuted && !item.hoverColor && !!item.href && 'hover:opacity-80'
@@ -1298,7 +1298,6 @@ export const LogoLoop = memo<LogoLoopProps>(
       '--logoloop-gap': `${gap}px`,
       '--logoloop-logoHeight': `${logoHeight}px`,
       ...(amount > 0 && {
-        '--logoloop-gray': Math.min(1, amount * 2).toFixed(3),
         '--logoloop-dim': (1 - amount * 0.6).toFixed(3)
       }),
       ...(mask && { WebkitMaskImage: mask, maskImage: mask }),

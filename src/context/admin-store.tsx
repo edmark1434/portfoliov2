@@ -167,7 +167,14 @@ export const MEDIA_FOLDERS = [
 ] as const
 
 export type MediaFolder = (typeof MEDIA_FOLDERS)[number]
-export type MediaFileType = 'SVG' | 'PNG' | 'JPEG' | 'WebP' | 'PDF' | 'Image'
+export type MediaFileType =
+  | 'SVG'
+  | 'PNG'
+  | 'JPEG'
+  | 'WebP'
+  | 'GIF'
+  | 'PDF'
+  | 'Image'
 
 export type AdminCertificate = CertificateRecord
 
@@ -1945,6 +1952,8 @@ export function AdminStoreProvider({ children }: PropsWithChildren) {
               ? 'JPEG'
               : mimeType === 'image/webp'
                 ? 'WebP'
+                : mimeType === 'image/gif'
+                  ? 'GIF'
                 : 'Image',
       sizeBytes: file.size,
       dimensions,

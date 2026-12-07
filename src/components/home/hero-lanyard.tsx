@@ -85,7 +85,6 @@ function buildFrontCardDataUrl(
     const drawX = photoX + (photoW - drawW) / 2
     const drawY = photoY + (photoH - drawH) / 2
 
-    ctx.filter = 'grayscale(100%) contrast(1.06)'
     ctx.drawImage(img, drawX, drawY, drawW, drawH)
     ctx.restore()
   }

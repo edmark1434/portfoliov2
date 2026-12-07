@@ -264,7 +264,9 @@ export async function getBootstrapData() {
             ? 'JPEG'
             : r.mime_type.includes('webp')
               ? 'WebP'
-              : 'Image',
+              : r.mime_type.includes('gif')
+                ? 'GIF'
+                : 'Image',
     sizeBytes: Number(r.file_size) || 0,
     dimensions: r.width && r.height ? `${r.width} × ${r.height}` : 'Unknown',
     uploadedAt: formatDateYmd(r.created_at),

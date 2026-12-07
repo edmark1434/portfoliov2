@@ -171,8 +171,8 @@ const getLooks = (effect: string, blur: number, initialOpacity: number): Look[] 
     return [
       { from: { autoAlpha: initialOpacity }, to: { autoAlpha: 1 }, share: 0.5 },
       {
-        from: { filter: `grayscale(1) contrast(0.55) brightness(1.3) ${soften(blur)}` },
-        to: { filter: `grayscale(0) contrast(1) brightness(1) ${soften(0)}` },
+        from: { filter: `contrast(0.55) brightness(1.3) ${soften(blur)}` },
+        to: { filter: `contrast(1) brightness(1) ${soften(0)}` },
         share: 1
       }
     ];

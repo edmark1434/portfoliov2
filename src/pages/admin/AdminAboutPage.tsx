@@ -40,7 +40,11 @@ export default function AdminAboutPage() {
               ? 'PNG'
               : file.type.includes('webp')
                 ? 'WebP'
-                : 'JPEG',
+                : file.type.includes('gif')
+                  ? 'GIF'
+                  : file.type.includes('jpeg')
+                    ? 'JPEG'
+                    : 'Image',
           sizeBytes: file.size,
           dimensions: 'Profile Photo',
         }, file)
