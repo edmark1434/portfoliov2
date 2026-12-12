@@ -2,6 +2,8 @@
 
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import AdminModal from '@/components/admin/admin-modal'
+import AdminSubmitButton from '@/components/admin/admin-submit-button'
 import {
   LAB_CATEGORIES,
   useAdminStore,
@@ -9,6 +11,8 @@ import {
   type ContentStatus,
   type LabCategory,
 } from '@/context/admin-store'
+import { useAdminToast } from '@/context/admin-toast'
+import AdminLabEditorPage from '@/pages/admin/AdminLabEditorPage'
 
 const statuses: ('All' | ContentStatus)[] = [
   'All',
@@ -19,10 +23,18 @@ const statuses: ('All' | ContentStatus)[] = [
 
 export default function AdminLabsPage() {
   const { state, updateLab, deleteLab } = useAdminStore()
+  const toast = useAdminToast()
   const [query, setQuery] = useState('')
   const [categoryFilter, setCategoryFilter] = useState<'All' | LabCategory>('All')
   const [statusFilter, setStatusFilter] = useState<'All' | ContentStatus>('All')
   const [pendingDelete, setPendingDelete] = useState<AdminLab | null>(null)
+  const [deleting, setDeleting] = useState(false)
+  const [busyId, setBusyId] = useState<string | null>(null)
+  const [modalState, setModalState] = useState<{
+    open: boolean
+    recordId: string | null
+  }>({ open: false, recordId: null })
+  const [modalSubmitting, setModalSubmitting] = useState(false)
 
   const normalizedQuery = query.trim().toLowerCase()
 
@@ -38,11 +50,48 @@ export default function AdminLabsPage() {
     return matchesCategory && matchesStatus && matchesQuery
   })
 
-  function confirmDelete() {
-    if (!pendingDelete) return
-    deleteLab(pendingDelete.id)
-    setPendingDelete(null)
+  async function handleTogglePublish(lab: AdminLab) {
+    if (busyId) return
+    const nextStatus: ContentStatus =
+      lab.status === 'Published' ? 'Draft' : 'Published'
+    setBusyId(lab.id)
+    try {
+      await updateLab(lab.id, { status: nextStatus })
+      toast.success(
+        nextStatus === 'Published' ? 'Lab published' : 'Lab unpublished',
+        `“${lab.title}” is now ${nextStatus}.`,
+      )
+    } catch (err) {
+      toast.error(
+        'Status update failed',
+        err instanceof Error ? err.message : 'Please try again.',
+      )
+    } finally {
+      setBusyId(null)
+    }
   }
+
+  async function confirmDelete() {
+    if (!pendingDelete || deleting) return
+    const target = pendingDelete
+    setDeleting(true)
+    try {
+      await deleteLab(target.id)
+      setPendingDelete(null)
+      toast.success('Lab deleted', `“${target.title}” was removed.`)
+    } catch (err) {
+      toast.error(
+        'Delete failed',
+        err instanceof Error ? err.message : 'Could not delete lab.',
+      )
+    } finally {
+      setDeleting(false)
+    }
+  }
+
+  const editingLab = modalState.recordId
+    ? state.labs.find((l) => l.id === modalState.recordId)
+    : null
 
   return (
     <div className="admin-stack">
@@ -58,9 +107,13 @@ export default function AdminLabsPage() {
           <Link className="admin-btn admin-btn--outline" to="/labs">
             Public Labs ↗
           </Link>
-          <Link className="admin-btn" to="/admin/labs/new">
+          <button
+            className="admin-btn"
+            onClick={() => setModalState({ open: true, recordId: null })}
+            type="button"
+          >
             + Add Lab
-          </Link>
+          </button>
         </div>
       </div>
 
@@ -75,15 +128,16 @@ export default function AdminLabsPage() {
             <span>This removes the lab record from your CMS workspace.</span>
           </div>
           <div className="admin-form-actions">
-            <button
-              className="admin-btn admin-btn--danger"
-              onClick={confirmDelete}
-              type="button"
-            >
-              Confirm Delete
-            </button>
+            <AdminSubmitButton
+              idleLabel="Confirm Delete"
+              isSubmitting={deleting}
+              loadingLabel="Deleting..."
+              onClick={() => void confirmDelete()}
+              variant="danger"
+            />
             <button
               className="admin-btn admin-btn--outline"
+              disabled={deleting}
               onClick={() => setPendingDelete(null)}
               type="button"
             >
@@ -171,12 +225,16 @@ export default function AdminLabsPage() {
                   <tr key={lab.id}>
                     <td>
                       <div className="admin-project-cell">
-                        <Link
-                          className="admin-project-title"
-                          to={`/admin/labs/${lab.id}/edit`}
+                        <button
+                          className="admin-project-title admin-inline-btn"
+                          onClick={() =>
+                            setModalState({ open: true, recordId: lab.id })
+                          }
+                          style={{ padding: 0, textAlign: 'left' }}
+                          type="button"
                         >
                           {lab.title}
-                        </Link>
+                        </button>
                         {lab.difficulty && (
                           <span className="admin-featured-tag">
                             {lab.difficulty}
@@ -197,26 +255,26 @@ export default function AdminLabsPage() {
                     </td>
                     <td className="admin-td-right">
                       <div className="admin-row-actions">
-                        <Link
-                          className="admin-inline-link"
-                          to={`/admin/labs/${lab.id}/edit`}
-                        >
-                          Edit
-                        </Link>
                         <button
                           className="admin-inline-btn"
                           onClick={() =>
-                            updateLab(lab.id, {
-                              status:
-                                lab.status === 'Published' ? 'Draft' : 'Published',
-                            })
+                            setModalState({ open: true, recordId: lab.id })
                           }
+                          type="button"
+                        >
+                          Edit
+                        </button>
+                        <button
+                          className="admin-inline-btn"
+                          disabled={busyId === lab.id}
+                          onClick={() => void handleTogglePublish(lab)}
                           type="button"
                         >
                           {lab.status === 'Published' ? 'Unpublish' : 'Publish'}
                         </button>
                         <button
                           className="admin-inline-btn admin-inline-btn--danger"
+                          disabled={busyId === lab.id}
                           onClick={() => setPendingDelete(lab)}
                           type="button"
                         >
@@ -231,6 +289,34 @@ export default function AdminLabsPage() {
           </table>
         </div>
       </div>
+
+      <AdminModal
+        onClose={() => {
+          setModalState({ open: false, recordId: null })
+          setModalSubmitting(false)
+        }}
+        open={modalState.open}
+        preventClose={modalSubmitting}
+        size="xl"
+        subtitle={
+          editingLab
+            ? `Editing “${editingLab.title}”`
+            : 'Document a hands-on networking, Linux, systems, or security lab.'
+        }
+        title={editingLab ? 'Edit Lab' : 'Add Lab'}
+      >
+        <AdminLabEditorPage
+          key={modalState.recordId ?? 'new-lab'}
+          modalMode
+          onCancel={() => setModalState({ open: false, recordId: null })}
+          onSubmittingChange={setModalSubmitting}
+          onSuccess={() => {
+            setModalState({ open: false, recordId: null })
+            setModalSubmitting(false)
+          }}
+          recordId={modalState.recordId}
+        />
+      </AdminModal>
     </div>
   )
 }

@@ -2,33 +2,57 @@
 
 import { useState, type ChangeEvent, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
+import AdminModal from '@/components/admin/admin-modal'
+import AdminSubmitButton from '@/components/admin/admin-submit-button'
 import { useAdminStore } from '@/context/admin-store'
+import { useAdminToast } from '@/context/admin-toast'
 import { DEFAULT_TECH_LOGOS, type TechLogoEntry } from '@/data/site-content'
 
 export default function AdminLogoLoopPage() {
   const { state, updateSettings, createMediaAsset } = useAdminStore()
+  const toast = useAdminToast()
   const [logos, setLogos] = useState<TechLogoEntry[]>(() =>
     state.settings.techLogos?.length
       ? state.settings.techLogos
       : DEFAULT_TECH_LOGOS,
   )
+  const [addModalOpen, setAddModalOpen] = useState(false)
   const [newName, setNewName] = useState('')
   const [newHoverColor, setNewHoverColor] = useState('#B38B6D')
   const [newImageUrl, setNewImageUrl] = useState('')
   const [saved, setSaved] = useState(false)
+  const [saving, setSaving] = useState(false)
   const [uploadError, setUploadError] = useState('')
 
-  function persist(nextLogos: TechLogoEntry[]) {
+  async function persist(
+    nextLogos: TechLogoEntry[],
+    successTitle = 'Logo loop updated',
+  ): Promise<boolean> {
+    if (saving) return false
     const ordered = nextLogos.map((item, idx) => ({
       ...item,
       displayOrder: idx + 1,
     }))
-    setLogos(ordered)
-    updateSettings({
-      ...state.settings,
-      techLogos: ordered,
-    })
-    setSaved(true)
+    setSaving(true)
+    setUploadError('')
+    try {
+      await updateSettings({
+        ...state.settings,
+        techLogos: ordered,
+      })
+      setLogos(ordered)
+      setSaved(true)
+      toast.success(successTitle, 'Changes were saved to the database.')
+      return true
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : 'Failed to save logo loop.'
+      setUploadError(msg)
+      toast.error('Could not update logo loop', msg)
+      return false
+    } finally {
+      setSaving(false)
+    }
   }
 
   function handleUploadImage(
@@ -82,9 +106,13 @@ export default function AdminLogoLoopPage() {
     event.target.value = ''
   }
 
-  function handleAdd(event: FormEvent) {
+  async function handleAdd(event: FormEvent) {
     event.preventDefault()
-    if (!newName.trim()) return
+    if (saving) return
+    if (!newName.trim()) {
+      setUploadError('Technology name is required.')
+      return
+    }
     const nextItem: TechLogoEntry = {
       id: `logo-${Date.now()}`,
       name: newName.trim(),
@@ -93,9 +121,12 @@ export default function AdminLogoLoopPage() {
       visible: true,
       displayOrder: logos.length + 1,
     }
-    persist([...logos, nextItem])
-    setNewName('')
-    setNewImageUrl('')
+    const ok = await persist([...logos, nextItem], `Added “${nextItem.name}”`)
+    if (ok) {
+      setNewName('')
+      setNewImageUrl('')
+      setAddModalOpen(false)
+    }
   }
 
   function move(index: number, delta: -1 | 1) {
@@ -122,6 +153,16 @@ export default function AdminLogoLoopPage() {
           <Link className="admin-btn admin-btn--outline" to="/">
             View Homepage ↗
           </Link>
+          <button
+            className="admin-btn"
+            onClick={() => {
+              setUploadError('')
+              setAddModalOpen(true)
+            }}
+            type="button"
+          >
+            + Add Tech Logo
+          </button>
         </div>
       </div>
 
@@ -130,69 +171,89 @@ export default function AdminLogoLoopPage() {
           Logo loop updated and synced to the database.
         </div>
       )}
-      {uploadError && (
+      {uploadError && !addModalOpen && (
         <p className="form-error" role="alert">
           {uploadError}
         </p>
       )}
 
-      {/* Add new logo */}
-      <form
-        className="admin-card admin-panel admin-stack"
-        onSubmit={handleAdd}
+      <AdminModal
+        onClose={() => setAddModalOpen(false)}
+        open={addModalOpen}
+        preventClose={saving}
+        size="md"
+        subtitle="Add a technology logo to the homepage tech stack marquee."
+        title="Add Tech Logo"
       >
-        <p className="admin-eyebrow">Add Tech Logo</p>
-        <div className="admin-form-grid">
-          <label className="admin-field">
-            <span>Technology name *</span>
-            <input
-              className="admin-input"
-              onChange={(e) => setNewName(e.target.value)}
-              placeholder="e.g. Next.js, AWS, Cisco"
-              required
-              type="text"
-              value={newName}
-            />
-          </label>
+        <form className="admin-stack" onSubmit={(e) => void handleAdd(e)}>
+          {uploadError && (
+            <div className="admin-alert-banner" role="alert">
+              {uploadError}
+            </div>
+          )}
+          <div className="admin-form-grid">
+            <label className="admin-field">
+              <span>Technology name *</span>
+              <input
+                className="admin-input"
+                onChange={(e) => setNewName(e.target.value)}
+                placeholder="e.g. Next.js, AWS, Cisco"
+                required
+                type="text"
+                value={newName}
+              />
+            </label>
 
-          <label className="admin-field">
-            <span>Hover accent color</span>
-            <input
-              className="admin-input"
-              onChange={(e) => setNewHoverColor(e.target.value)}
-              type="color"
-              value={newHoverColor}
-            />
-          </label>
+            <label className="admin-field">
+              <span>Hover accent color</span>
+              <input
+                className="admin-input"
+                onChange={(e) => setNewHoverColor(e.target.value)}
+                type="color"
+                value={newHoverColor}
+              />
+            </label>
 
-          <label className="admin-field">
-            <span>Upload logo image (SVG / PNG / WebP)</span>
-            <input
-              accept="image/*"
-              className="admin-input"
-              onChange={(e) => handleUploadImage(e)}
-              type="file"
-            />
-          </label>
+            <label className="admin-field">
+              <span>Upload logo image (SVG / PNG / WebP)</span>
+              <input
+                accept="image/*"
+                className="admin-input"
+                onChange={(e) => handleUploadImage(e)}
+                type="file"
+              />
+            </label>
 
-          <label className="admin-field">
-            <span>Or paste image URL</span>
-            <input
-              className="admin-input"
-              onChange={(e) => setNewImageUrl(e.target.value)}
-              placeholder="https://... or /art/..."
-              type="text"
-              value={newImageUrl}
-            />
-          </label>
-        </div>
+            <label className="admin-field">
+              <span>Or paste image URL</span>
+              <input
+                className="admin-input"
+                onChange={(e) => setNewImageUrl(e.target.value)}
+                placeholder="https://... or /art/..."
+                type="text"
+                value={newImageUrl}
+              />
+            </label>
+          </div>
 
-        <div className="admin-form-actions">
-          <button className="admin-btn" type="submit">
-            + Add Logo to Loop
-          </button>
-        </div>
-      </form>
+          <div className="admin-modal-footer">
+            <button
+              className="admin-btn admin-btn--outline"
+              disabled={saving}
+              onClick={() => setAddModalOpen(false)}
+              type="button"
+            >
+              Cancel
+            </button>
+            <AdminSubmitButton
+              idleLabel="Add Logo"
+              isSubmitting={saving}
+              loadingLabel="Saving..."
+              type="submit"
+            />
+          </div>
+        </form>
+      </AdminModal>
 
       {/* Existing logos table */}
       <div className="admin-card admin-panel">

@@ -1,13 +1,16 @@
 'use client'
 
-import { useState, type ChangeEvent } from 'react'
+import { useEffect, useState, type ChangeEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import type { AdminModalEditorProps } from '@/components/admin/admin-modal'
+import AdminSubmitButton from '@/components/admin/admin-submit-button'
 import {
   useAdminStore,
   type AdminExperience,
   type ContentStatus,
   type EmploymentType,
 } from '@/context/admin-store'
+import { useAdminToast } from '@/context/admin-toast'
 
 type ExperienceForm = {
   position: string
@@ -45,11 +48,19 @@ function toForm(entry: AdminExperience): ExperienceForm {
   }
 }
 
-export default function AdminExperienceEditorPage() {
-  const { id } = useParams()
+export default function AdminExperienceEditorPage({
+  modalMode = false,
+  recordId,
+  onSuccess,
+  onCancel,
+  onSubmittingChange,
+}: AdminModalEditorProps = {}) {
+  const params = useParams()
+  const id = modalMode ? recordId ?? undefined : params.id
   const navigate = useNavigate()
   const { state, createExperience, updateExperience, deleteExperience } =
     useAdminStore()
+  const toast = useAdminToast()
 
   const existing = id ? state.experiences.find((e) => e.id === id) : undefined
   const isEditing = Boolean(existing)
@@ -78,6 +89,15 @@ export default function AdminExperienceEditorPage() {
   const [errorMessage, setErrorMessage] = useState('')
   const [savedNotice, setSavedNotice] = useState('')
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false)
+  const [submittingAction, setSubmittingAction] = useState<
+    null | 'draft' | 'publish' | 'delete'
+  >(null)
+
+  const isBusy = submittingAction !== null
+
+  useEffect(() => {
+    onSubmittingChange?.(isBusy)
+  }, [isBusy, onSubmittingChange])
 
   function handleLogoUpload(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
@@ -91,7 +111,8 @@ export default function AdminExperienceEditorPage() {
     reader.readAsDataURL(file)
   }
 
-  function save(targetStatus: ContentStatus) {
+  async function save(targetStatus: ContentStatus) {
+    if (isBusy) return
     if (!form.position.trim() || !form.organization.trim()) {
       setErrorMessage('Job title / position and organization are required.')
       return
@@ -124,57 +145,106 @@ export default function AdminExperienceEditorPage() {
     }
 
     setErrorMessage('')
-    setForm((prev) => ({ ...prev, status: targetStatus }))
+    setSavedNotice('')
+    setSubmittingAction(targetStatus === 'Published' ? 'publish' : 'draft')
 
-    if (existing) {
-      updateExperience(existing.id, payload)
-      setSavedNotice(
-        targetStatus === 'Published'
-          ? 'Experience published and updated.'
-          : 'Draft saved.',
-      )
-    } else {
-      const created = createExperience(payload)
-      navigate(`/admin/experience/${created.id}/edit`, { replace: true })
+    try {
+      if (existing) {
+        await updateExperience(existing.id, payload)
+        setForm((prev) => ({ ...prev, status: targetStatus }))
+        toast.success(
+          targetStatus === 'Published' ? 'Experience updated & published' : 'Experience updated',
+          `“${payload.position}” at ${payload.organization} saved.`,
+        )
+        if (modalMode) {
+          onSuccess?.()
+        } else {
+          setSavedNotice(
+            targetStatus === 'Published'
+              ? 'Experience published and updated.'
+              : 'Draft saved.',
+          )
+        }
+      } else {
+        const created = await createExperience(payload)
+        setForm((prev) => ({ ...prev, status: targetStatus }))
+        toast.success(
+          targetStatus === 'Published' ? 'Experience added & published' : 'Experience draft created',
+          `“${payload.position}” at ${payload.organization} saved.`,
+        )
+        if (modalMode) {
+          onSuccess?.()
+        } else {
+          navigate(`/admin/experience/${created.id}/edit`, { replace: true })
+        }
+      }
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : 'Failed to save experience.'
+      setErrorMessage(msg)
+      toast.error('Could not save experience', msg)
+    } finally {
+      setSubmittingAction(null)
     }
   }
 
-  function handleDelete() {
-    if (!existing) return
-    deleteExperience(existing.id)
-    navigate('/admin/experience')
+  async function handleDelete() {
+    if (!existing || isBusy) return
+    setSubmittingAction('delete')
+    try {
+      await deleteExperience(existing.id)
+      toast.success(
+        'Experience deleted',
+        `“${existing.position}” was removed.`,
+      )
+      if (modalMode) {
+        onSuccess?.()
+      } else {
+        navigate('/admin/experience')
+      }
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : 'Failed to delete experience.'
+      setErrorMessage(msg)
+      toast.error('Could not delete experience', msg)
+    } finally {
+      setSubmittingAction(null)
+    }
   }
 
   return (
     <div className="admin-stack">
-      <div className="admin-editor-topbar">
-        <div className="admin-editor-crumb">
-          <Link className="admin-inline-link" to="/admin/experience">
-            ← Experience
-          </Link>
-          <span aria-hidden="true">/</span>
-          <strong>
-            {isEditing ? form.position || 'Edit Experience' : 'Add Experience'}
-          </strong>
-        </div>
+      {!modalMode && (
+        <div className="admin-editor-topbar">
+          <div className="admin-editor-crumb">
+            <Link className="admin-inline-link" to="/admin/experience">
+              ← Experience
+            </Link>
+            <span aria-hidden="true">/</span>
+            <strong>
+              {isEditing ? form.position || 'Edit Experience' : 'Add Experience'}
+            </strong>
+          </div>
 
-        <div className="admin-header-btns">
-          <button
-            className="admin-btn admin-btn--outline"
-            onClick={() => save('Draft')}
-            type="button"
-          >
-            Save Draft
-          </button>
-          <button
-            className="admin-btn"
-            onClick={() => save('Published')}
-            type="button"
-          >
-            Publish
-          </button>
+          <div className="admin-header-btns">
+            <AdminSubmitButton
+              disabled={isBusy}
+              idleLabel="Save Draft"
+              isSubmitting={submittingAction === 'draft'}
+              loadingLabel="Saving..."
+              onClick={() => void save('Draft')}
+              variant="outline"
+            />
+            <AdminSubmitButton
+              disabled={isBusy}
+              idleLabel={isEditing ? 'Update & Publish' : 'Publish'}
+              isSubmitting={submittingAction === 'publish'}
+              loadingLabel={isEditing ? 'Updating...' : 'Saving...'}
+              onClick={() => void save('Published')}
+            />
+          </div>
         </div>
-      </div>
+      )}
 
       {errorMessage && (
         <div className="admin-alert-banner" role="alert">
@@ -407,6 +477,7 @@ export default function AdminExperienceEditorPage() {
                 {!confirmDeleteOpen ? (
                   <button
                     className="admin-inline-btn admin-inline-btn--danger"
+                    disabled={isBusy}
                     onClick={() => setConfirmDeleteOpen(true)}
                     type="button"
                   >
@@ -416,15 +487,17 @@ export default function AdminExperienceEditorPage() {
                   <div className="admin-danger-confirm">
                     <p>Remove this experience entry?</p>
                     <div className="admin-form-actions">
-                      <button
-                        className="admin-btn admin-btn--danger"
-                        onClick={handleDelete}
-                        type="button"
-                      >
-                        Confirm
-                      </button>
+                      <AdminSubmitButton
+                        disabled={isBusy}
+                        idleLabel="Confirm"
+                        isSubmitting={submittingAction === 'delete'}
+                        loadingLabel="Deleting..."
+                        onClick={() => void handleDelete()}
+                        variant="danger"
+                      />
                       <button
                         className="admin-btn admin-btn--outline"
+                        disabled={isBusy}
                         onClick={() => setConfirmDeleteOpen(false)}
                         type="button"
                       >
@@ -438,6 +511,34 @@ export default function AdminExperienceEditorPage() {
           </div>
         </aside>
       </div>
+
+      {modalMode && (
+        <div className="admin-modal-footer">
+          <button
+            className="admin-btn admin-btn--outline"
+            disabled={isBusy}
+            onClick={onCancel}
+            type="button"
+          >
+            Cancel
+          </button>
+          <AdminSubmitButton
+            disabled={isBusy}
+            idleLabel="Save Draft"
+            isSubmitting={submittingAction === 'draft'}
+            loadingLabel="Saving..."
+            onClick={() => void save('Draft')}
+            variant="outline"
+          />
+          <AdminSubmitButton
+            disabled={isBusy}
+            idleLabel={isEditing ? 'Save Changes' : 'Publish Experience'}
+            isSubmitting={submittingAction === 'publish'}
+            loadingLabel={isEditing ? 'Updating...' : 'Saving...'}
+            onClick={() => void save('Published')}
+          />
+        </div>
+      )}
     </div>
   )
 }

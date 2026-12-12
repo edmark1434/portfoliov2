@@ -7,7 +7,7 @@
       name="description"
       content="A personal portfolio for software, systems, and technical projects."
     />
-    <meta name="theme-color" content="#FFFFFF" />
+    <meta name="theme-color" content="#0A0A0A" />
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -18,10 +18,10 @@
     <script>
       try {
         const savedTheme = localStorage.getItem('portfolio-theme')
-        const theme = savedTheme === 'dark' ? 'dark' : 'light'
+        const theme = savedTheme === 'light' ? 'light' : 'dark'
         document.documentElement.dataset.theme = theme
       } catch {
-        document.documentElement.dataset.theme = 'light'
+        document.documentElement.dataset.theme = 'dark'
       }
     </script>
     <title>Edmark — Developer portfolio</title>

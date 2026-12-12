@@ -2,7 +2,9 @@
 
 import { useState, type ChangeEvent, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
+import AdminSubmitButton from '@/components/admin/admin-submit-button'
 import { useAdminStore } from '@/context/admin-store'
+import { useAdminToast } from '@/context/admin-toast'
 import {
   DEFAULT_ABOUT_CONTENT,
   type AboutPageContent,
@@ -11,6 +13,7 @@ import {
 export default function AdminAboutPage() {
   const { state, updateSettings, updateProfile, createMediaAsset } =
     useAdminStore()
+  const toast = useAdminToast()
   const [content, setContent] = useState<AboutPageContent>(() => ({
     ...DEFAULT_ABOUT_CONTENT,
     ...(state.settings.aboutContent || {}),
@@ -20,7 +23,9 @@ export default function AdminAboutPage() {
       state.profile.photoUrl,
   }))
   const [saved, setSaved] = useState(false)
+  const [saving, setSaving] = useState(false)
   const [uploadError, setUploadError] = useState('')
+  const [saveError, setSaveError] = useState('')
 
   function handleAboutPhotoUpload(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
@@ -66,8 +71,9 @@ export default function AdminAboutPage() {
     event.target.value = ''
   }
 
-  function handleSave(event: FormEvent) {
+  async function handleSave(event: FormEvent) {
     event.preventDefault()
+    if (saving) return
     const normalized: AboutPageContent = {
       ...content,
       principles: content.principles.map((p, idx) => ({
@@ -80,17 +86,32 @@ export default function AdminAboutPage() {
       })),
     }
 
-    updateSettings({
-      ...state.settings,
-      aboutPhotoUrl: normalized.aboutPhotoUrl,
-      aboutContent: normalized,
-    })
-    updateProfile({
-      ...state.profile,
-      aboutMe: normalized.lead,
-    })
-    setContent(normalized)
-    setSaved(true)
+    setSaving(true)
+    setSaveError('')
+    setSaved(false)
+    try {
+      await updateSettings({
+        ...state.settings,
+        aboutPhotoUrl: normalized.aboutPhotoUrl,
+        aboutContent: normalized,
+      })
+      await updateProfile({
+        ...state.profile,
+        aboutMe: normalized.lead,
+      })
+      setContent(normalized)
+      setSaved(true)
+      toast.success('About page updated', 'About & Journey changes were saved.')
+    } catch (error) {
+      const msg =
+        error instanceof Error
+          ? error.message
+          : 'About page changes could not be saved.'
+      setSaveError(msg)
+      toast.error('Could not save About page', msg)
+    } finally {
+      setSaving(false)
+    }
   }
 
   return (
@@ -114,6 +135,11 @@ export default function AdminAboutPage() {
       {saved && (
         <div className="admin-saved-banner" role="status">
           About page content saved and synced to the database.
+        </div>
+      )}
+      {saveError && (
+        <div className="admin-alert-banner" role="alert">
+          {saveError}
         </div>
       )}
 
@@ -495,9 +521,12 @@ export default function AdminAboutPage() {
         </div>
 
         <div className="admin-form-actions">
-          <button className="admin-btn" type="submit">
-            Save About Page
-          </button>
+          <AdminSubmitButton
+            idleLabel="Save About Page"
+            isSubmitting={saving}
+            loadingLabel="Saving..."
+            type="submit"
+          />
         </div>
       </form>
     </div>

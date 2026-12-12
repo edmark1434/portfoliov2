@@ -120,9 +120,8 @@ export async function getPublicPortfolioData() {
        INNER JOIN tags t ON t.id = at.tag_id`,
     ),
     pool.query(
-      `SELECT pr.*, pm.file_url AS photo_url, rm.file_name AS resume_name, rm.file_url AS resume_url
+      `SELECT pr.*, rm.file_name AS resume_name, rm.file_url AS resume_url
        FROM profile pr
-       LEFT JOIN media_assets pm ON pm.id = pr.profile_media_id
        LEFT JOIN media_assets rm ON rm.id = pr.resume_media_id
        ORDER BY pr.updated_at DESC
        LIMIT 1`,
@@ -394,7 +393,9 @@ export async function getPublicPortfolioData() {
         email: profileRow.email || '',
         location: profileRow.location || '',
         availability: profileRow.availability_text || '',
-        photoUrl: profileRow.photo_url || '/art/portrait-placeholder.svg',
+        photoUrl: profileRow.profile_media_id
+          ? `/api/profile/photo/${profileRow.profile_media_id}`
+          : '/art/portrait-placeholder.svg',
         githubUrl: githubRow?.url || '',
         linkedinUrl: linkedinRow?.url || '',
         otherLinks,

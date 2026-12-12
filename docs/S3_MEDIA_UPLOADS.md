@@ -16,9 +16,9 @@ The AWS SDK uses its default credential provider chain. Locally, use `AWS_ACCESS
 
 The application identity needs `s3:PutObject` and `s3:GetObject` on the media objects in the bucket. `GetObject` is needed to verify uploads with `HeadObject`; CloudFront should separately use Origin Access Control to read the private bucket. Do not make the bucket public or add a public ACL.
 
-## Bucket CORS
+## Browser CORS
 
-Allow browser `PUT` requests from the exact admin site origins, including the local Vite origin during development. Allow the `PUT` method and the `Content-Type` request header. Do not use `*` for production origins. CloudFront serves the resulting public media URLs; the upload endpoint itself must remain protected by admin authorization.
+Allow browser `PUT` requests to S3 from the exact admin site origins, including the local Vite origin during development. Allow the `PUT` method and the `Content-Type` request header. Do not use `*` for production origins. CloudFront serves the resulting public media URLs; the upload endpoint itself must remain protected by admin authorization.
 
 For the S3 bucket's **Permissions → Cross-origin resource sharing (CORS)** setting, use this as a template and replace the production origin:
 
@@ -36,6 +36,8 @@ For the S3 bucket's **Permissions → Cross-origin resource sharing (CORS)** set
   }
 ]
 ```
+
+The profile image on the hero's 3D badge is served through the same-origin `/api/profile/photo/:id` endpoint, so it can be drawn into the swinging card without CloudFront CORS headers. If you configure a separate external `lanyardPhotoUrl`, that URL must return `Access-Control-Allow-Origin` for the site origin so the canvas can use it.
 
 The CloudFront bucket policy granting `s3:GetObject` is for CDN reads only; it does not authorize uploads. Attach an identity policy like this to the IAM user or role whose credentials the server uses:
 

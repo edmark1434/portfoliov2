@@ -2,6 +2,7 @@
 
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useMemo,
@@ -24,10 +25,7 @@ import {
   type Article,
   type ArticleCategory,
 } from '@/data/articles'
-import {
-  initialCertificates,
-  type CertificateRecord,
-} from '@/data/certificates'
+import type { CertificateRecord } from '@/data/certificates'
 import {
   DEFAULT_ABOUT_CONTENT,
   DEFAULT_TECH_LOGOS,
@@ -138,6 +136,8 @@ type PortfolioApiPayload = {
   settingsMap?: Record<string, unknown>
 }
 
+export type PortfolioLoadStatus = 'loading' | 'ready' | 'error'
+
 export type PortfolioDataContextValue = {
   projects: Project[]
   experiences: PublicExperience[]
@@ -149,6 +149,10 @@ export type PortfolioDataContextValue = {
   profile: PublicProfile
   settings: PublicSettings
   synced: boolean
+  status: PortfolioLoadStatus
+  isLoading: boolean
+  error: string | null
+  retry: () => void
   getProjectBySlug: (slug: string | undefined) => Project | undefined
   getLabBySlug: (slug: string | undefined) => Lab | undefined
   getArticleBySlug: (slug: string | undefined) => Article | undefined
@@ -198,80 +202,6 @@ const DEFAULT_SETTINGS: PublicSettings = {
     availabilityBadge: true,
   },
 }
-
-const DEFAULT_EXPERIENCES: PublicExperience[] = [
-  {
-    id: 'msy-internship',
-    period: '2023',
-    position: 'IT Support Intern',
-    organization: 'MSY Corporation',
-    employmentType: 'Internship',
-    location: 'Cebu, Philippines',
-    description:
-      'Assisted employees with day-to-day workstation, software, and connectivity issues while supporting hardware maintenance and cloud migration tasks.',
-    responsibilities: [
-      'Troubleshooting employee computers',
-      'Windows and software support',
-      'Network connectivity',
-      'Printer, CCTV, and hardware support',
-      'Office 365 support',
-      'Cloud migration assistance',
-    ],
-    achievements: [
-      'Documented recurring workstation and printer troubleshooting steps for faster resolution.',
-    ],
-    technologies: ['Windows', 'Office 365', 'Networking', 'Hardware', 'CCTV'],
-  },
-  {
-    id: 'freelance-mc',
-    period: '2024–2025',
-    position: 'Freelance Minecraft Configurator',
-    organization: 'Independent Client Work',
-    employmentType: 'Freelance',
-    location: 'Remote',
-    description:
-      'Translated client feature requests into stable, customized server setups and resolved plugin conflicts and configuration errors.',
-    responsibilities: [
-      'Server configuration',
-      'Client requirements',
-      'Technical problem solving',
-    ],
-    achievements: [],
-    technologies: ['YAML', 'JSON', 'Linux', 'Server Administration'],
-  },
-  {
-    id: 'ensemble-pm',
-    period: '2025–2026',
-    position: 'Ensemble Capstone — Project Manager',
-    organization: 'Ensemble',
-    employmentType: 'Project',
-    location: 'Cebu Technological University',
-    description:
-      'Led project planning and team coordination while contributing directly as a backend developer across authentication, real-time chat, RAG chatbot, KYC, payments, and admin workflows.',
-    responsibilities: [
-      'Coordinating project development and teamwork',
-      'Backend API architecture and database modeling',
-      'Milestone tracking and sprint reviews',
-    ],
-    achievements: [
-      'Delivered full-stack capstone platform integrating real-time chat, KYC, and payment webhooks.',
-    ],
-    technologies: ['Node.js', 'Express', 'PostgreSQL', 'React', 'WebSockets'],
-  },
-]
-
-const DEFAULT_EDUCATION: PublicEducation[] = [
-  {
-    id: 'ctu-bsit',
-    period: '2023–2027',
-    institution: 'Cebu Technological University',
-    degree: 'Bachelor of Science in Information Technology',
-    location: 'Cebu, Philippines',
-    description:
-      'Coursework and hands-on labs in software development, database systems, networking, systems administration, and IT support.',
-    achievements: ['Capstone Project Manager — Ensemble Platform'],
-  },
-]
 
 const DEFAULT_SKILLS: PublicSkill[] = []
 
@@ -578,119 +508,141 @@ const PortfolioDataContext = createContext<PortfolioDataContextValue | null>(
 )
 
 export function PortfolioDataProvider({ children }: PropsWithChildren) {
-  const [projects, setProjects] = useState<Project[]>(fallbackProjects)
-  const [experiences, setExperiences] =
-    useState<PublicExperience[]>(DEFAULT_EXPERIENCES)
-  const [education, setEducation] =
-    useState<PublicEducation[]>(DEFAULT_EDUCATION)
+  const [projects, setProjects] = useState<Project[]>([])
+  const [experiences, setExperiences] = useState<PublicExperience[]>([])
+  const [education, setEducation] = useState<PublicEducation[]>([])
   const [skills, setSkills] = useState<PublicSkill[]>(DEFAULT_SKILLS)
-  const [labs, setLabs] = useState<Lab[]>(fallbackLabs)
-  const [articles, setArticles] = useState<Article[]>(fallbackArticles)
-  const [certificates, setCertificates] = useState<CertificateRecord[]>(() =>
-    initialCertificates.filter((c) => c.isPublished),
-  )
+  const [labs, setLabs] = useState<Lab[]>([])
+  const [articles, setArticles] = useState<Article[]>([])
+  const [certificates, setCertificates] = useState<CertificateRecord[]>([])
   const [profile, setProfile] = useState<PublicProfile>(DEFAULT_PROFILE)
   const [settings, setSettings] = useState<PublicSettings>(DEFAULT_SETTINGS)
   const [synced, setSynced] = useState(false)
+  const [status, setStatus] = useState<PortfolioLoadStatus>('loading')
+  const [error, setError] = useState<string | null>(null)
+  const [attempt, setAttempt] = useState(0)
+
+  const retry = useCallback(() => {
+    setError(null)
+    setStatus('loading')
+    setAttempt((n) => n + 1)
+  }, [])
 
   useEffect(() => {
     let active = true
+    const controller = new AbortController()
 
     async function loadPublicPortfolio() {
+      setStatus('loading')
+      setError(null)
+
       const res = await apiRequest<PortfolioApiPayload>('/api/portfolio', {
         cache: 'no-store',
+        timeoutMs: 12000,
+        signal: controller.signal,
       })
-      if (!active || !res.ok || !res.data) return
+
+      if (!active) return
+
+      if (!res.ok || !res.data) {
+        setError(
+          res.ok
+            ? 'Received an empty response from the portfolio API.'
+            : res.error || 'Failed to load portfolio data from the database.',
+        )
+        setStatus('error')
+        return
+      }
 
       const data = res.data
 
-      if (Array.isArray(data.projects) && data.projects.length > 0) {
-        setProjects(data.projects.map(mapDbProject))
-      }
+      setProjects(
+        Array.isArray(data.projects) ? data.projects.map(mapDbProject) : [],
+      )
 
-      if (Array.isArray(data.experiences) && data.experiences.length > 0) {
-        setExperiences(
-          data.experiences.map((exp) => ({
-            id: exp.id,
-            period: formatPeriod(
-              exp.startDate,
-              exp.endDate,
-              exp.currentlyWorking,
-            ),
-            position: exp.position,
-            organization: exp.organization,
-            employmentType: exp.employmentType,
-            location: exp.location,
-            description: exp.description,
-            responsibilities: exp.responsibilities,
-            achievements: exp.achievements,
-            technologies: exp.technologies,
-          })),
-        )
-      }
+      setExperiences(
+        Array.isArray(data.experiences)
+          ? data.experiences.map((exp) => ({
+              id: exp.id,
+              period: formatPeriod(
+                exp.startDate,
+                exp.endDate,
+                exp.currentlyWorking,
+              ),
+              position: exp.position,
+              organization: exp.organization,
+              employmentType: exp.employmentType,
+              location: exp.location,
+              description: exp.description,
+              responsibilities: exp.responsibilities,
+              achievements: exp.achievements,
+              technologies: exp.technologies,
+            }))
+          : [],
+      )
 
-      if (Array.isArray(data.education) && data.education.length > 0) {
-        setEducation(
-          data.education.map((edu) => ({
-            id: edu.id,
-            period: formatPeriod(
-              edu.startDate,
-              edu.endDate,
-              edu.currentlyEnrolled,
-            ),
-            institution: edu.institution,
-            degree: edu.degree,
-            location: edu.location,
-            description: edu.description,
-            achievements: edu.achievements,
-          })),
-        )
-      }
+      setEducation(
+        Array.isArray(data.education)
+          ? data.education.map((edu) => ({
+              id: edu.id,
+              period: formatPeriod(
+                edu.startDate,
+                edu.endDate,
+                edu.currentlyEnrolled,
+              ),
+              institution: edu.institution,
+              degree: edu.degree,
+              location: edu.location,
+              description: edu.description,
+              achievements: edu.achievements,
+            }))
+          : [],
+      )
 
-      if (Array.isArray(data.skills) && data.skills.length > 0) {
-        setSkills(
-          data.skills.map((skill) => {
-            const relatedProjectIds =
-              Array.isArray(skill.relatedProjectIds) &&
-              skill.relatedProjectIds.length > 0
-                ? skill.relatedProjectIds
-                : skill.relatedProjectId
-                  ? [skill.relatedProjectId]
-                  : []
-            const relatedLabIds =
-              Array.isArray(skill.relatedLabIds) &&
-              skill.relatedLabIds.length > 0
-                ? skill.relatedLabIds
-                : skill.relatedLabId
-                  ? [skill.relatedLabId]
-                  : []
-            return {
-              id: skill.id,
-              name: skill.name,
-              category: skill.category,
-              icon: skill.icon || '',
-              level: skill.level,
-              description: skill.description,
-              relatedProjectId: relatedProjectIds[0] || '',
-              relatedProjectIds,
-              relatedLabId: relatedLabIds[0] || '',
-              relatedLabIds,
-            }
-          }),
-        )
-      }
+      setSkills(
+        Array.isArray(data.skills)
+          ? data.skills.map((skill) => {
+              const relatedProjectIds =
+                Array.isArray(skill.relatedProjectIds) &&
+                skill.relatedProjectIds.length > 0
+                  ? skill.relatedProjectIds
+                  : skill.relatedProjectId
+                    ? [skill.relatedProjectId]
+                    : []
+              const relatedLabIds =
+                Array.isArray(skill.relatedLabIds) &&
+                skill.relatedLabIds.length > 0
+                  ? skill.relatedLabIds
+                  : skill.relatedLabId
+                    ? [skill.relatedLabId]
+                    : []
+              return {
+                id: skill.id,
+                name: skill.name,
+                category: skill.category,
+                icon: skill.icon || '',
+                level: skill.level,
+                description: skill.description,
+                relatedProjectId: relatedProjectIds[0] || '',
+                relatedProjectIds,
+                relatedLabId: relatedLabIds[0] || '',
+                relatedLabIds,
+              }
+            })
+          : [],
+      )
 
-      if (Array.isArray(data.labs) && data.labs.length > 0) {
-        setLabs(data.labs.map(mapDbLab))
-      }
+      setLabs(Array.isArray(data.labs) ? data.labs.map(mapDbLab) : [])
 
-      if (Array.isArray(data.articles) && data.articles.length > 0) {
-        setArticles(data.articles.map(mapDbArticle))
-      }
+      setArticles(
+        Array.isArray(data.articles) ? data.articles.map(mapDbArticle) : [],
+      )
 
-      if (Array.isArray(data.certificates) && data.certificates.length > 0) {
-        setCertificates(data.certificates.filter((c) => c.isPublished))
-      }
+      setCertificates(
+        Array.isArray(data.certificates)
+          ? data.certificates.filter((c) => c.isPublished)
+          : [],
+      )
 
       if (data.profile) {
         const dbProfile = data.profile
@@ -804,14 +756,16 @@ export function PortfolioDataProvider({ children }: PropsWithChildren) {
       }
 
       setSynced(true)
+      setStatus('ready')
     }
 
-    loadPublicPortfolio()
+    void loadPublicPortfolio()
 
     return () => {
       active = false
+      controller.abort()
     }
-  }, [])
+  }, [attempt])
 
   const value = useMemo<PortfolioDataContextValue>(
     () => ({
@@ -825,6 +779,10 @@ export function PortfolioDataProvider({ children }: PropsWithChildren) {
       profile,
       settings,
       synced,
+      status,
+      isLoading: status === 'loading',
+      error,
+      retry,
       getProjectBySlug: (slug) =>
         slug
           ? projects.find((item) => item.id === slug)
@@ -836,7 +794,21 @@ export function PortfolioDataProvider({ children }: PropsWithChildren) {
           ? articles.find((item) => item.slug === slug || item.id === slug)
           : undefined,
     }),
-    [projects, experiences, education, skills, labs, articles, certificates, profile, settings, synced],
+    [
+      projects,
+      experiences,
+      education,
+      skills,
+      labs,
+      articles,
+      certificates,
+      profile,
+      settings,
+      synced,
+      status,
+      error,
+      retry,
+    ],
   )
 
   return (

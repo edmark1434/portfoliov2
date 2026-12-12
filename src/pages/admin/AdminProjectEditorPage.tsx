@@ -1,13 +1,16 @@
 'use client'
 
-import { useState, type ChangeEvent } from 'react'
+import { useEffect, useState, type ChangeEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import type { AdminModalEditorProps } from '@/components/admin/admin-modal'
+import AdminSubmitButton from '@/components/admin/admin-submit-button'
 import {
   useAdminStore,
   type AdminProject,
   type ContentStatus,
   type ProjectVisibility,
 } from '@/context/admin-store'
+import { useAdminToast } from '@/context/admin-toast'
 
 function slugify(value: string) {
   return value
@@ -67,10 +70,18 @@ function projectToForm(project: AdminProject): EditorForm {
   }
 }
 
-export default function AdminProjectEditorPage() {
-  const { id } = useParams()
+export default function AdminProjectEditorPage({
+  modalMode = false,
+  recordId,
+  onSuccess,
+  onCancel,
+  onSubmittingChange,
+}: AdminModalEditorProps = {}) {
+  const params = useParams()
+  const id = modalMode ? recordId ?? undefined : params.id
   const navigate = useNavigate()
   const { state, createProject, updateProject, deleteProject } = useAdminStore()
+  const toast = useAdminToast()
 
   const existing = id ? state.projects.find((p) => p.id === id) : undefined
   const isEditing = Boolean(existing)
@@ -108,6 +119,15 @@ export default function AdminProjectEditorPage() {
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false)
   const [errorMessage, setErrorMessage] = useState('')
   const [savedNotice, setSavedNotice] = useState('')
+  const [submittingAction, setSubmittingAction] = useState<
+    null | 'draft' | 'publish' | 'delete'
+  >(null)
+
+  const isBusy = submittingAction !== null
+
+  useEffect(() => {
+    onSubmittingChange?.(isBusy)
+  }, [isBusy, onSubmittingChange])
 
   function handleTitleChange(value: string) {
     setForm((prev) => ({
@@ -162,9 +182,15 @@ export default function AdminProjectEditorPage() {
     reader.readAsDataURL(file)
   }
 
-  function saveProject(targetStatus: ContentStatus) {
+  async function saveProject(targetStatus: ContentStatus) {
+    if (isBusy) return
+
     if (!form.title.trim()) {
       setErrorMessage('Project title is required before saving.')
+      return
+    }
+    if (!form.shortDescription.trim()) {
+      setErrorMessage('Short description is required before saving.')
       return
     }
 
@@ -199,26 +225,69 @@ export default function AdminProjectEditorPage() {
       visibility: form.visibility,
     }
 
-    setForm((prev) => ({ ...prev, slug: cleanSlug, status: targetStatus }))
     setErrorMessage('')
+    setSavedNotice('')
+    setSubmittingAction(targetStatus === 'Published' ? 'publish' : 'draft')
 
-    if (existing) {
-      updateProject(existing.id, payload)
-      setSavedNotice(
-        targetStatus === 'Published'
-          ? 'Project published and updated.'
-          : 'Draft changes saved.',
-      )
-    } else {
-      const created = createProject(payload)
-      navigate(`/admin/projects/${created.id}/edit`, { replace: true })
+    try {
+      if (existing) {
+        await updateProject(existing.id, payload)
+        setForm((prev) => ({ ...prev, slug: cleanSlug, status: targetStatus }))
+        toast.success(
+          targetStatus === 'Published' ? 'Project updated & published' : 'Project updated',
+          `“${payload.title}” was saved to the database.`,
+        )
+        if (modalMode) {
+          onSuccess?.()
+        } else {
+          setSavedNotice(
+            targetStatus === 'Published'
+              ? 'Project published and updated.'
+              : 'Draft changes saved.',
+          )
+        }
+      } else {
+        const created = await createProject(payload)
+        setForm((prev) => ({ ...prev, slug: cleanSlug, status: targetStatus }))
+        toast.success(
+          targetStatus === 'Published' ? 'Project created & published' : 'Project draft created',
+          `“${payload.title}” was saved to the database.`,
+        )
+        if (modalMode) {
+          onSuccess?.()
+        } else {
+          navigate(`/admin/projects/${created.id}/edit`, { replace: true })
+        }
+      }
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : 'Failed to save project.'
+      setErrorMessage(msg)
+      toast.error('Could not save project', msg)
+    } finally {
+      setSubmittingAction(null)
     }
   }
 
-  function handleDelete() {
-    if (!existing) return
-    deleteProject(existing.id)
-    navigate('/admin/projects')
+  async function handleDelete() {
+    if (!existing || isBusy) return
+    setSubmittingAction('delete')
+    try {
+      await deleteProject(existing.id)
+      toast.success('Project deleted', `“${existing.title}” was removed.`)
+      if (modalMode) {
+        onSuccess?.()
+      } else {
+        navigate('/admin/projects')
+      }
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : 'Failed to delete project.'
+      setErrorMessage(msg)
+      toast.error('Could not delete project', msg)
+    } finally {
+      setSubmittingAction(null)
+    }
   }
 
   const parsedTech = form.technologiesText
@@ -233,39 +302,43 @@ export default function AdminProjectEditorPage() {
 
   return (
     <div className="admin-stack">
-      <div className="admin-editor-topbar">
-        <div className="admin-editor-crumb">
-          <Link className="admin-inline-link" to="/admin/projects">
-            ← Projects
-          </Link>
-          <span aria-hidden="true">/</span>
-          <strong>{isEditing ? form.title || 'Edit Project' : 'Add Project'}</strong>
-        </div>
+      {!modalMode && (
+        <div className="admin-editor-topbar">
+          <div className="admin-editor-crumb">
+            <Link className="admin-inline-link" to="/admin/projects">
+              ← Projects
+            </Link>
+            <span aria-hidden="true">/</span>
+            <strong>{isEditing ? form.title || 'Edit Project' : 'Add Project'}</strong>
+          </div>
 
-        <div className="admin-header-btns">
-          <button
-            className="admin-btn admin-btn--outline"
-            onClick={() => setPreviewOpen((open) => !open)}
-            type="button"
-          >
-            {previewOpen ? 'Close Preview' : 'Preview'}
-          </button>
-          <button
-            className="admin-btn admin-btn--outline"
-            onClick={() => saveProject('Draft')}
-            type="button"
-          >
-            Save Draft
-          </button>
-          <button
-            className="admin-btn"
-            onClick={() => saveProject('Published')}
-            type="button"
-          >
-            Publish
-          </button>
+          <div className="admin-header-btns">
+            <button
+              className="admin-btn admin-btn--outline"
+              disabled={isBusy}
+              onClick={() => setPreviewOpen((open) => !open)}
+              type="button"
+            >
+              {previewOpen ? 'Close Preview' : 'Preview'}
+            </button>
+            <AdminSubmitButton
+              disabled={isBusy}
+              idleLabel="Save Draft"
+              isSubmitting={submittingAction === 'draft'}
+              loadingLabel="Saving..."
+              onClick={() => void saveProject('Draft')}
+              variant="outline"
+            />
+            <AdminSubmitButton
+              disabled={isBusy}
+              idleLabel={isEditing ? 'Update & Publish' : 'Publish'}
+              isSubmitting={submittingAction === 'publish'}
+              loadingLabel={isEditing ? 'Updating...' : 'Saving...'}
+              onClick={() => void saveProject('Published')}
+            />
+          </div>
         </div>
-      </div>
+      )}
 
       {errorMessage && (
         <div className="admin-alert-banner" role="alert">
@@ -664,6 +737,7 @@ export default function AdminProjectEditorPage() {
                 {!confirmDeleteOpen ? (
                   <button
                     className="admin-inline-btn admin-inline-btn--danger"
+                    disabled={isBusy}
                     onClick={() => setConfirmDeleteOpen(true)}
                     type="button"
                   >
@@ -673,15 +747,17 @@ export default function AdminProjectEditorPage() {
                   <div className="admin-danger-confirm">
                     <p>Permanently remove this project?</p>
                     <div className="admin-form-actions">
-                      <button
-                        className="admin-btn admin-btn--danger"
-                        onClick={handleDelete}
-                        type="button"
-                      >
-                        Confirm
-                      </button>
+                      <AdminSubmitButton
+                        disabled={isBusy}
+                        idleLabel="Confirm"
+                        isSubmitting={submittingAction === 'delete'}
+                        loadingLabel="Deleting..."
+                        onClick={() => void handleDelete()}
+                        variant="danger"
+                      />
                       <button
                         className="admin-btn admin-btn--outline"
+                        disabled={isBusy}
                         onClick={() => setConfirmDeleteOpen(false)}
                         type="button"
                       >
@@ -695,6 +771,44 @@ export default function AdminProjectEditorPage() {
           </div>
         </aside>
       </div>
+
+      {modalMode && (
+        <div className="admin-modal-footer">
+          <div className="admin-modal-footer-left">
+            <button
+              className="admin-btn admin-btn--outline"
+              disabled={isBusy}
+              onClick={() => setPreviewOpen((open) => !open)}
+              type="button"
+            >
+              {previewOpen ? 'Hide Preview' : 'Preview'}
+            </button>
+          </div>
+          <button
+            className="admin-btn admin-btn--outline"
+            disabled={isBusy}
+            onClick={onCancel}
+            type="button"
+          >
+            Cancel
+          </button>
+          <AdminSubmitButton
+            disabled={isBusy}
+            idleLabel="Save Draft"
+            isSubmitting={submittingAction === 'draft'}
+            loadingLabel="Saving..."
+            onClick={() => void saveProject('Draft')}
+            variant="outline"
+          />
+          <AdminSubmitButton
+            disabled={isBusy}
+            idleLabel={isEditing ? 'Save Changes' : 'Publish Project'}
+            isSubmitting={submittingAction === 'publish'}
+            loadingLabel={isEditing ? 'Updating...' : 'Saving...'}
+            onClick={() => void saveProject('Published')}
+          />
+        </div>
+      )}
     </div>
   )
 }

@@ -5,24 +5,35 @@ import { useState } from 'react'
 import ThemeToggle from '@/components/layout/theme-toggle'
 import { usePortfolioData } from '@/context/portfolio-data'
 
-const links = [
-  { to: '/#home', label: 'Home' },
-  { to: '/about', label: 'About' },
-  { to: '/projects', label: 'Projects' },
-  { to: '/skills', label: 'Skills' },
-  { to: '/experience', label: 'Experience' },
-  { to: '/certificates', label: 'Certificates' },
-  { to: '/labs', label: 'Labs' },
-  { to: '/blog', label: 'Blog' },
-  { to: '/contact', label: 'Contact' },
-  { to: '/#resume', label: 'CV', className: 'nav-cv' },
-]
-
 export default function SiteHeader() {
-  const { profile, settings } = usePortfolioData()
+  const { certificates, profile, settings } = usePortfolioData()
   const [menuOpen, setMenuOpen] = useState(false)
   const initials = profile.fullName.slice(0, 2).toUpperCase() || 'ED'
   const hasCustomLogo = Boolean(settings.logoUrl && settings.logoUrl !== '/icon.svg')
+  const links = [
+    { to: '/#home', label: 'Intro' },
+    ...(settings.sectionVisibility.highlights
+      ? [{ to: '/#highlights', label: 'Highlights' }]
+      : []),
+    ...(settings.sectionVisibility.projects
+      ? [{ to: '/#projects', label: 'Projects' }]
+      : []),
+    ...(settings.sectionVisibility.skills
+      ? [{ to: '/#skills', label: 'What I Do' }]
+      : []),
+    ...(settings.sectionVisibility.experience
+      ? [{ to: '/#experience', label: 'Experience' }]
+      : []),
+    ...(certificates.some((certificate) => certificate.isPublished && certificate.isFeatured)
+      ? [{ to: '/#certificates', label: 'Certificates' }]
+      : []),
+    ...(settings.sectionVisibility.contact
+      ? [
+          { to: '/#contact', label: 'Contact' },
+          { to: '/#resume', label: 'CV', className: 'nav-cv' },
+        ]
+      : []),
+  ]
 
   return (
     <header className="site-header">

@@ -1,12 +1,15 @@
 'use client'
 
-import { useState, type ChangeEvent, type FormEvent } from 'react'
+import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import type { AdminModalEditorProps } from '@/components/admin/admin-modal'
+import AdminSubmitButton from '@/components/admin/admin-submit-button'
 import {
   useAdminStore,
   type AdminCertificate,
   type MediaFileType,
 } from '@/context/admin-store'
+import { useAdminToast } from '@/context/admin-toast'
 import {
   CERTIFICATE_CATEGORIES,
   formatCertificateDate,
@@ -33,8 +36,15 @@ function detectFileType(mimeType: string): MediaFileType {
   return 'Image'
 }
 
-export default function AdminCertificateEditorPage() {
-  const { id } = useParams()
+export default function AdminCertificateEditorPage({
+  modalMode = false,
+  recordId,
+  onSuccess,
+  onCancel,
+  onSubmittingChange,
+}: AdminModalEditorProps = {}) {
+  const params = useParams()
+  const id = modalMode ? recordId ?? undefined : params.id
   const navigate = useNavigate()
   const {
     state,
@@ -42,6 +52,7 @@ export default function AdminCertificateEditorPage() {
     updateCertificate,
     createMediaAsset,
   } = useAdminStore()
+  const toast = useAdminToast()
 
   const existing = id
     ? state.certificates.find((c) => c.id === id)
@@ -86,6 +97,15 @@ export default function AdminCertificateEditorPage() {
   )
   const [error, setError] = useState('')
   const [uploadError, setUploadError] = useState('')
+  const [submittingAction, setSubmittingAction] = useState<
+    null | 'draft' | 'publish'
+  >(null)
+
+  const isBusy = submittingAction !== null
+
+  useEffect(() => {
+    onSubmittingChange?.(isBusy)
+  }, [isBusy, onSubmittingChange])
 
   const mediaAssets = state.media
 
@@ -152,7 +172,8 @@ export default function AdminCertificateEditorPage() {
     }
   }
 
-  function saveRecord(publishFlag: boolean) {
+  async function saveRecord(publishFlag: boolean) {
+    if (isBusy) return
     setError('')
 
     if (!title.trim()) {
@@ -194,17 +215,39 @@ export default function AdminCertificateEditorPage() {
       sortOrder: Number(sortOrder) || 0,
     }
 
-    if (existing) {
-      updateCertificate(existing.id, payload)
-    } else {
-      createCertificate(payload)
+    setSubmittingAction(publishFlag ? 'publish' : 'draft')
+    try {
+      if (existing) {
+        await updateCertificate(existing.id, payload)
+        toast.success(
+          publishFlag ? 'Certificate updated & published' : 'Certificate updated',
+          `“${payload.title}” was saved.`,
+        )
+      } else {
+        await createCertificate(payload)
+        toast.success(
+          publishFlag ? 'Certificate published' : 'Certificate draft created',
+          `“${payload.title}” was saved.`,
+        )
+      }
+      if (modalMode) {
+        onSuccess?.()
+      } else {
+        navigate('/admin/certificates')
+      }
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : 'Failed to save certificate.'
+      setError(msg)
+      toast.error('Could not save certificate', msg)
+    } finally {
+      setSubmittingAction(null)
     }
-    navigate('/admin/certificates')
   }
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault()
-    saveRecord(isPublished)
+    void saveRecord(isPublished)
   }
 
   const previewStatus = getCredentialStatus({ verificationUrl, credentialId })
@@ -215,21 +258,23 @@ export default function AdminCertificateEditorPage() {
 
   return (
     <div className="admin-stack">
-      <div className="admin-section-header">
-        <div>
-          <p className="admin-eyebrow">Content Management · Certificates</p>
-          <h2>{existing ? 'Edit Certificate' : 'Add Certificate'}</h2>
-          <p className="admin-section-desc">
-            Add credentials, attach verified proof from Media Library, and
-            preview how the card appears on your portfolio.
-          </p>
+      {!modalMode && (
+        <div className="admin-section-header">
+          <div>
+            <p className="admin-eyebrow">Content Management · Certificates</p>
+            <h2>{existing ? 'Edit Certificate' : 'Add Certificate'}</h2>
+            <p className="admin-section-desc">
+              Add credentials, attach verified proof from Media Library, and
+              preview how the card appears on your portfolio.
+            </p>
+          </div>
+          <div className="admin-header-btns">
+            <Link className="admin-btn admin-btn--outline" to="/admin/certificates">
+              ← Back to Certificates
+            </Link>
+          </div>
         </div>
-        <div className="admin-header-btns">
-          <Link className="admin-btn admin-btn--outline" to="/admin/certificates">
-            ← Back to Certificates
-          </Link>
-        </div>
-      </div>
+      )}
 
       {error && (
         <div className="admin-confirm-bar" role="alert">
@@ -405,22 +450,25 @@ export default function AdminCertificateEditorPage() {
             </label>
           </div>
 
-          <div className="admin-form-actions">
-            <button
-              className="admin-btn admin-btn--outline"
-              onClick={() => saveRecord(false)}
-              type="button"
-            >
-              Save Draft
-            </button>
-            <button
-              className="admin-btn"
-              onClick={() => saveRecord(true)}
-              type="button"
-            >
-              Publish Certificate
-            </button>
-          </div>
+          {!modalMode && (
+            <div className="admin-form-actions">
+              <AdminSubmitButton
+                disabled={isBusy}
+                idleLabel="Save Draft"
+                isSubmitting={submittingAction === 'draft'}
+                loadingLabel="Saving..."
+                onClick={() => void saveRecord(false)}
+                variant="outline"
+              />
+              <AdminSubmitButton
+                disabled={isBusy}
+                idleLabel={existing ? 'Save Changes' : 'Publish Certificate'}
+                isSubmitting={submittingAction === 'publish'}
+                loadingLabel={existing ? 'Updating...' : 'Saving...'}
+                onClick={() => void saveRecord(true)}
+              />
+            </div>
+          )}
         </form>
 
         {/* Live Editor Preview Column */}
@@ -474,6 +522,34 @@ export default function AdminCertificateEditorPage() {
           </div>
         </aside>
       </div>
+
+      {modalMode && (
+        <div className="admin-modal-footer">
+          <button
+            className="admin-btn admin-btn--outline"
+            disabled={isBusy}
+            onClick={onCancel}
+            type="button"
+          >
+            Cancel
+          </button>
+          <AdminSubmitButton
+            disabled={isBusy}
+            idleLabel="Save Draft"
+            isSubmitting={submittingAction === 'draft'}
+            loadingLabel="Saving..."
+            onClick={() => void saveRecord(false)}
+            variant="outline"
+          />
+          <AdminSubmitButton
+            disabled={isBusy}
+            idleLabel={existing ? 'Save Changes' : 'Publish Certificate'}
+            isSubmitting={submittingAction === 'publish'}
+            loadingLabel={existing ? 'Updating...' : 'Saving...'}
+            onClick={() => void saveRecord(true)}
+          />
+        </div>
+      )}
     </div>
   )
 }

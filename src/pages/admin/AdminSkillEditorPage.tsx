@@ -1,7 +1,9 @@
 'use client'
 
-import { useState, type ChangeEvent } from 'react'
+import { useEffect, useState, type ChangeEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import type { AdminModalEditorProps } from '@/components/admin/admin-modal'
+import AdminSubmitButton from '@/components/admin/admin-submit-button'
 import {
   SKILL_CATEGORIES,
   SKILL_LEVELS,
@@ -10,6 +12,7 @@ import {
   type SkillCategory,
   type SkillExperienceLevel,
 } from '@/context/admin-store'
+import { useAdminToast } from '@/context/admin-toast'
 
 type SkillForm = {
   name: string
@@ -50,10 +53,18 @@ function toForm(skill: AdminSkill): SkillForm {
   }
 }
 
-export default function AdminSkillEditorPage() {
-  const { id } = useParams()
+export default function AdminSkillEditorPage({
+  modalMode = false,
+  recordId,
+  onSuccess,
+  onCancel,
+  onSubmittingChange,
+}: AdminModalEditorProps = {}) {
+  const params = useParams()
+  const id = modalMode ? recordId ?? undefined : params.id
   const navigate = useNavigate()
   const { state, createSkill, updateSkill, deleteSkill } = useAdminStore()
+  const toast = useAdminToast()
 
   const existing = id ? state.skills.find((s) => s.id === id) : undefined
   const isEditing = Boolean(existing)
@@ -77,6 +88,15 @@ export default function AdminSkillEditorPage() {
   const [errorMessage, setErrorMessage] = useState('')
   const [savedNotice, setSavedNotice] = useState('')
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false)
+  const [submittingAction, setSubmittingAction] = useState<
+    null | 'hide' | 'show' | 'delete'
+  >(null)
+
+  const isBusy = submittingAction !== null
+
+  useEffect(() => {
+    onSubmittingChange?.(isBusy)
+  }, [isBusy, onSubmittingChange])
 
   function handleIconUpload(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
@@ -90,7 +110,8 @@ export default function AdminSkillEditorPage() {
     reader.readAsDataURL(file)
   }
 
-  function save(visibleOverride?: boolean) {
+  async function save(visibleOverride?: boolean) {
+    if (isBusy) return
     if (!form.name.trim()) {
       setErrorMessage('Skill name is required.')
       return
@@ -112,51 +133,89 @@ export default function AdminSkillEditorPage() {
     }
 
     setErrorMessage('')
-    setForm((prev) => ({ ...prev, visible: nextVisible }))
+    setSavedNotice('')
+    setSubmittingAction(nextVisible ? 'show' : 'hide')
 
-    if (existing) {
-      updateSkill(existing.id, payload)
-      setSavedNotice('Skill updated.')
-    } else {
-      const created = createSkill(payload)
-      navigate(`/admin/skills/${created.id}/edit`, { replace: true })
+    try {
+      if (existing) {
+        await updateSkill(existing.id, payload)
+        setForm((prev) => ({ ...prev, visible: nextVisible }))
+        toast.success('Skill updated', `“${payload.name}” was saved.`)
+        if (modalMode) {
+          onSuccess?.()
+        } else {
+          setSavedNotice('Skill updated.')
+        }
+      } else {
+        const created = await createSkill(payload)
+        setForm((prev) => ({ ...prev, visible: nextVisible }))
+        toast.success('Skill created', `“${payload.name}” was saved.`)
+        if (modalMode) {
+          onSuccess?.()
+        } else {
+          navigate(`/admin/skills/${created.id}/edit`, { replace: true })
+        }
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Failed to save skill.'
+      setErrorMessage(msg)
+      toast.error('Could not save skill', msg)
+    } finally {
+      setSubmittingAction(null)
     }
   }
 
-  function handleDelete() {
-    if (!existing) return
-    deleteSkill(existing.id)
-    navigate('/admin/skills')
+  async function handleDelete() {
+    if (!existing || isBusy) return
+    setSubmittingAction('delete')
+    try {
+      await deleteSkill(existing.id)
+      toast.success('Skill deleted', `“${existing.name}” was removed.`)
+      if (modalMode) {
+        onSuccess?.()
+      } else {
+        navigate('/admin/skills')
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Failed to delete skill.'
+      setErrorMessage(msg)
+      toast.error('Could not delete skill', msg)
+    } finally {
+      setSubmittingAction(null)
+    }
   }
 
   return (
     <div className="admin-stack">
-      <div className="admin-editor-topbar">
-        <div className="admin-editor-crumb">
-          <Link className="admin-inline-link" to="/admin/skills">
-            ← Skills
-          </Link>
-          <span aria-hidden="true">/</span>
-          <strong>{isEditing ? form.name || 'Edit Skill' : 'Add Skill'}</strong>
-        </div>
+      {!modalMode && (
+        <div className="admin-editor-topbar">
+          <div className="admin-editor-crumb">
+            <Link className="admin-inline-link" to="/admin/skills">
+              ← Skills
+            </Link>
+            <span aria-hidden="true">/</span>
+            <strong>{isEditing ? form.name || 'Edit Skill' : 'Add Skill'}</strong>
+          </div>
 
-        <div className="admin-header-btns">
-          <button
-            className="admin-btn admin-btn--outline"
-            onClick={() => save(false)}
-            type="button"
-          >
-            Save Hidden
-          </button>
-          <button
-            className="admin-btn"
-            onClick={() => save(true)}
-            type="button"
-          >
-            Save & Show
-          </button>
+          <div className="admin-header-btns">
+            <AdminSubmitButton
+              disabled={isBusy}
+              idleLabel="Save Hidden"
+              isSubmitting={submittingAction === 'hide'}
+              loadingLabel="Saving..."
+              onClick={() => void save(false)}
+              variant="outline"
+            />
+            <AdminSubmitButton
+              disabled={isBusy}
+              idleLabel={isEditing ? 'Update & Show' : 'Save & Show'}
+              isSubmitting={submittingAction === 'show'}
+              loadingLabel={isEditing ? 'Updating...' : 'Saving...'}
+              onClick={() => void save(true)}
+            />
+          </div>
         </div>
-      </div>
+      )}
 
       {errorMessage && (
         <div className="admin-alert-banner" role="alert">
@@ -452,6 +511,7 @@ export default function AdminSkillEditorPage() {
                 {!confirmDeleteOpen ? (
                   <button
                     className="admin-inline-btn admin-inline-btn--danger"
+                    disabled={isBusy}
                     onClick={() => setConfirmDeleteOpen(true)}
                     type="button"
                   >
@@ -461,15 +521,17 @@ export default function AdminSkillEditorPage() {
                   <div className="admin-danger-confirm">
                     <p>Remove this skill?</p>
                     <div className="admin-form-actions">
-                      <button
-                        className="admin-btn admin-btn--danger"
-                        onClick={handleDelete}
-                        type="button"
-                      >
-                        Confirm
-                      </button>
+                      <AdminSubmitButton
+                        disabled={isBusy}
+                        idleLabel="Confirm"
+                        isSubmitting={submittingAction === 'delete'}
+                        loadingLabel="Deleting..."
+                        onClick={() => void handleDelete()}
+                        variant="danger"
+                      />
                       <button
                         className="admin-btn admin-btn--outline"
+                        disabled={isBusy}
                         onClick={() => setConfirmDeleteOpen(false)}
                         type="button"
                       >
@@ -483,6 +545,34 @@ export default function AdminSkillEditorPage() {
           </div>
         </aside>
       </div>
+
+      {modalMode && (
+        <div className="admin-modal-footer">
+          <button
+            className="admin-btn admin-btn--outline"
+            disabled={isBusy}
+            onClick={onCancel}
+            type="button"
+          >
+            Cancel
+          </button>
+          <AdminSubmitButton
+            disabled={isBusy}
+            idleLabel="Save Hidden"
+            isSubmitting={submittingAction === 'hide'}
+            loadingLabel="Saving..."
+            onClick={() => void save(false)}
+            variant="outline"
+          />
+          <AdminSubmitButton
+            disabled={isBusy}
+            idleLabel={isEditing ? 'Save Changes' : 'Save & Show'}
+            isSubmitting={submittingAction === 'show'}
+            loadingLabel={isEditing ? 'Updating...' : 'Saving...'}
+            onClick={() => void save(true)}
+          />
+        </div>
+      )}
     </div>
   )
 }

@@ -1,7 +1,9 @@
 'use client'
 
-import { useState, type ChangeEvent } from 'react'
+import { useEffect, useState, type ChangeEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import type { AdminModalEditorProps } from '@/components/admin/admin-modal'
+import AdminSubmitButton from '@/components/admin/admin-submit-button'
 import {
   LAB_CATEGORIES,
   useAdminStore,
@@ -11,6 +13,7 @@ import {
   type LabDifficulty,
   type ProjectVisibility,
 } from '@/context/admin-store'
+import { useAdminToast } from '@/context/admin-toast'
 
 function slugify(value: string) {
   return value
@@ -66,10 +69,18 @@ function toForm(lab: AdminLab): LabForm {
   }
 }
 
-export default function AdminLabEditorPage() {
-  const { id } = useParams()
+export default function AdminLabEditorPage({
+  modalMode = false,
+  recordId,
+  onSuccess,
+  onCancel,
+  onSubmittingChange,
+}: AdminModalEditorProps = {}) {
+  const params = useParams()
+  const id = modalMode ? recordId ?? undefined : params.id
   const navigate = useNavigate()
   const { state, createLab, updateLab, deleteLab } = useAdminStore()
+  const toast = useAdminToast()
 
   const existing = id ? state.labs.find((l) => l.id === id) : undefined
   const isEditing = Boolean(existing)
@@ -104,6 +115,15 @@ export default function AdminLabEditorPage() {
   const [errorMessage, setErrorMessage] = useState('')
   const [savedNotice, setSavedNotice] = useState('')
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false)
+  const [submittingAction, setSubmittingAction] = useState<
+    null | 'draft' | 'publish' | 'delete'
+  >(null)
+
+  const isBusy = submittingAction !== null
+
+  useEffect(() => {
+    onSubmittingChange?.(isBusy)
+  }, [isBusy, onSubmittingChange])
 
   function handleTitleChange(value: string) {
     setForm((prev) => ({
@@ -155,9 +175,14 @@ export default function AdminLabEditorPage() {
     })
   }
 
-  function save(targetStatus: ContentStatus) {
+  async function save(targetStatus: ContentStatus) {
+    if (isBusy) return
     if (!form.title.trim()) {
       setErrorMessage('Lab title is required.')
+      return
+    }
+    if (!form.objective.trim()) {
+      setErrorMessage('Lab objective is required.')
       return
     }
 
@@ -197,53 +222,97 @@ export default function AdminLabEditorPage() {
     }
 
     setErrorMessage('')
-    setForm((prev) => ({ ...prev, slug: cleanSlug, status: targetStatus }))
+    setSavedNotice('')
+    setSubmittingAction(targetStatus === 'Published' ? 'publish' : 'draft')
 
-    if (existing) {
-      updateLab(existing.id, payload)
-      setSavedNotice(
-        targetStatus === 'Published' ? 'Lab published and updated.' : 'Draft saved.',
-      )
-    } else {
-      const created = createLab(payload)
-      navigate(`/admin/labs/${created.id}/edit`, { replace: true })
+    try {
+      if (existing) {
+        await updateLab(existing.id, payload)
+        setForm((prev) => ({ ...prev, slug: cleanSlug, status: targetStatus }))
+        toast.success(
+          targetStatus === 'Published' ? 'Lab updated & published' : 'Lab updated',
+          `“${payload.title}” was saved.`,
+        )
+        if (modalMode) {
+          onSuccess?.()
+        } else {
+          setSavedNotice(
+            targetStatus === 'Published' ? 'Lab published and updated.' : 'Draft saved.',
+          )
+        }
+      } else {
+        const created = await createLab(payload)
+        setForm((prev) => ({ ...prev, slug: cleanSlug, status: targetStatus }))
+        toast.success(
+          targetStatus === 'Published' ? 'Lab created & published' : 'Lab draft created',
+          `“${payload.title}” was saved.`,
+        )
+        if (modalMode) {
+          onSuccess?.()
+        } else {
+          navigate(`/admin/labs/${created.id}/edit`, { replace: true })
+        }
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Failed to save lab.'
+      setErrorMessage(msg)
+      toast.error('Could not save lab', msg)
+    } finally {
+      setSubmittingAction(null)
     }
   }
 
-  function handleDelete() {
-    if (!existing) return
-    deleteLab(existing.id)
-    navigate('/admin/labs')
+  async function handleDelete() {
+    if (!existing || isBusy) return
+    setSubmittingAction('delete')
+    try {
+      await deleteLab(existing.id)
+      toast.success('Lab deleted', `“${existing.title}” was removed.`)
+      if (modalMode) {
+        onSuccess?.()
+      } else {
+        navigate('/admin/labs')
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Failed to delete lab.'
+      setErrorMessage(msg)
+      toast.error('Could not delete lab', msg)
+    } finally {
+      setSubmittingAction(null)
+    }
   }
 
   return (
     <div className="admin-stack">
-      <div className="admin-editor-topbar">
-        <div className="admin-editor-crumb">
-          <Link className="admin-inline-link" to="/admin/labs">
-            ← Labs & Case Studies
-          </Link>
-          <span aria-hidden="true">/</span>
-          <strong>{isEditing ? form.title || 'Edit Lab' : 'Add Lab'}</strong>
-        </div>
+      {!modalMode && (
+        <div className="admin-editor-topbar">
+          <div className="admin-editor-crumb">
+            <Link className="admin-inline-link" to="/admin/labs">
+              ← Labs & Case Studies
+            </Link>
+            <span aria-hidden="true">/</span>
+            <strong>{isEditing ? form.title || 'Edit Lab' : 'Add Lab'}</strong>
+          </div>
 
-        <div className="admin-header-btns">
-          <button
-            className="admin-btn admin-btn--outline"
-            onClick={() => save('Draft')}
-            type="button"
-          >
-            Save Draft
-          </button>
-          <button
-            className="admin-btn"
-            onClick={() => save('Published')}
-            type="button"
-          >
-            Publish
-          </button>
+          <div className="admin-header-btns">
+            <AdminSubmitButton
+              disabled={isBusy}
+              idleLabel="Save Draft"
+              isSubmitting={submittingAction === 'draft'}
+              loadingLabel="Saving..."
+              onClick={() => void save('Draft')}
+              variant="outline"
+            />
+            <AdminSubmitButton
+              disabled={isBusy}
+              idleLabel={isEditing ? 'Update & Publish' : 'Publish'}
+              isSubmitting={submittingAction === 'publish'}
+              loadingLabel={isEditing ? 'Updating...' : 'Saving...'}
+              onClick={() => void save('Published')}
+            />
+          </div>
         </div>
-      </div>
+      )}
 
       {errorMessage && (
         <div className="admin-alert-banner" role="alert">
@@ -548,6 +617,7 @@ export default function AdminLabEditorPage() {
                 {!confirmDeleteOpen ? (
                   <button
                     className="admin-inline-btn admin-inline-btn--danger"
+                    disabled={isBusy}
                     onClick={() => setConfirmDeleteOpen(true)}
                     type="button"
                   >
@@ -557,15 +627,17 @@ export default function AdminLabEditorPage() {
                   <div className="admin-danger-confirm">
                     <p>Remove this lab?</p>
                     <div className="admin-form-actions">
-                      <button
-                        className="admin-btn admin-btn--danger"
-                        onClick={handleDelete}
-                        type="button"
-                      >
-                        Confirm
-                      </button>
+                      <AdminSubmitButton
+                        disabled={isBusy}
+                        idleLabel="Confirm"
+                        isSubmitting={submittingAction === 'delete'}
+                        loadingLabel="Deleting..."
+                        onClick={() => void handleDelete()}
+                        variant="danger"
+                      />
                       <button
                         className="admin-btn admin-btn--outline"
+                        disabled={isBusy}
                         onClick={() => setConfirmDeleteOpen(false)}
                         type="button"
                       >
@@ -579,6 +651,34 @@ export default function AdminLabEditorPage() {
           </div>
         </aside>
       </div>
+
+      {modalMode && (
+        <div className="admin-modal-footer">
+          <button
+            className="admin-btn admin-btn--outline"
+            disabled={isBusy}
+            onClick={onCancel}
+            type="button"
+          >
+            Cancel
+          </button>
+          <AdminSubmitButton
+            disabled={isBusy}
+            idleLabel="Save Draft"
+            isSubmitting={submittingAction === 'draft'}
+            loadingLabel="Saving..."
+            onClick={() => void save('Draft')}
+            variant="outline"
+          />
+          <AdminSubmitButton
+            disabled={isBusy}
+            idleLabel={isEditing ? 'Save Changes' : 'Publish Lab'}
+            isSubmitting={submittingAction === 'publish'}
+            loadingLabel={isEditing ? 'Updating...' : 'Saving...'}
+            onClick={() => void save('Published')}
+          />
+        </div>
+      )}
     </div>
   )
 }

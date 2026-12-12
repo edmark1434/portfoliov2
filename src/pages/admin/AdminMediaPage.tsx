@@ -8,6 +8,7 @@ import {
   type MediaFileType,
   type MediaFolder,
 } from '@/context/admin-store'
+import { useAdminToast } from '@/context/admin-toast'
 
 type SortOption = 'newest' | 'oldest' | 'name' | 'size'
 type ViewMode = 'grid' | 'list'
@@ -52,6 +53,7 @@ export default function AdminMediaPage() {
     updateMediaAsset,
     deleteMediaAsset,
   } = useAdminStore()
+  const toast = useAdminToast()
 
   const uploadInputRef = useRef<HTMLInputElement>(null)
   const replaceInputRef = useRef<HTMLInputElement>(null)
@@ -218,11 +220,20 @@ export default function AdminMediaPage() {
     filtered.find((asset) => asset.id === selectedId) ?? filtered[0] ?? null
   const selectedUsage = selected ? getUsageLocations(selected.url) : []
 
-  function handleDeleteSelected() {
+  async function handleDeleteSelected() {
     if (!selected) return
-    deleteMediaAsset(selected.id)
-    setConfirmDeleteOpen(false)
-    setSelectedId(null)
+    const target = selected
+    try {
+      await deleteMediaAsset(target.id)
+      setConfirmDeleteOpen(false)
+      setSelectedId(null)
+      toast.success('Media deleted', `“${target.fileName}” was removed.`)
+    } catch (err) {
+      toast.error(
+        'Delete failed',
+        err instanceof Error ? err.message : 'Could not delete media asset.',
+      )
+    }
   }
 
   return (

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { logAudit } from '../config/db.mjs'
 import {
   createMediaUploadUrl,
+  getMediaObject,
   getCloudFrontFileUrl,
   verifyUploadedMedia,
 } from '../config/s3.mjs'
@@ -23,6 +24,34 @@ function getValidatedMedia(body) {
   if (!validation.valid) return { error: validation.error }
   if (!folder) return { error: 'Invalid media folder.' }
   return { ...validation, folder }
+}
+
+export async function getProfilePhotoHandler(_req, res, params) {
+  if (!isUuid(params.id)) {
+    sendJson(res, 400, { error: 'Invalid profile photo ID.' })
+    return
+  }
+
+  const asset = await mediaModel.getProfilePhoto(params.id)
+  if (!asset) {
+    sendJson(res, 404, { error: 'Profile photo not found.' })
+    return
+  }
+
+  const image = await getMediaObject(asset.storage_key)
+  if (!image.Body) {
+    sendJson(res, 404, { error: 'Profile photo file not found.' })
+    return
+  }
+
+  const bytes = await image.Body.transformToByteArray()
+  res.writeHead(200, {
+    'Content-Type': asset.mime_type,
+    'Content-Length': bytes.byteLength,
+    'Cache-Control': 'public, max-age=3600',
+    'X-Content-Type-Options': 'nosniff',
+  })
+  res.end(Buffer.from(bytes))
 }
 
 export async function createMediaUploadUrlHandler(req, res) {

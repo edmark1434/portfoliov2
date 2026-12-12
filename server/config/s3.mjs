@@ -1,4 +1,5 @@
 import {
+  GetObjectCommand,
   HeadObjectCommand,
   PutObjectCommand,
   S3Client,
@@ -57,6 +58,16 @@ export async function createMediaUploadUrl(storageKey, mimeType) {
     uploadUrl,
     fileUrl: getCloudFrontFileUrl(storageKey),
   }
+}
+
+export async function getMediaObject(storageKey) {
+  const { client: s3, bucket } = getS3Config()
+  return s3.send(
+    new GetObjectCommand({
+      Bucket: bucket,
+      Key: storageKey,
+    }),
+  )
 }
 
 export async function verifyUploadedMedia({

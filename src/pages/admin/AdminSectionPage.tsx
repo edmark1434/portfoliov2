@@ -493,11 +493,26 @@ function ProfileView() {
   const { state, updateProfile } = useAdminStore()
   const [form, setForm] = useState(state.profile)
   const [saved, setSaved] = useState(false)
+  const [error, setError] = useState('')
+  const [saving, setSaving] = useState(false)
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    updateProfile(form)
-    setSaved(true)
+    if (saving) return
+    setSaving(true)
+    setError('')
+    try {
+      await updateProfile(form)
+      setSaved(true)
+    } catch (saveError) {
+      setError(
+        saveError instanceof Error
+          ? saveError.message
+          : 'Profile changes could not be saved.',
+      )
+    } finally {
+      setSaving(false)
+    }
   }
 
   return (
@@ -570,13 +585,18 @@ function ProfileView() {
 
       {saved && (
         <p className="admin-saved-banner" role="status">
-          Profile changes saved to your local workspace.
+          Profile changes saved.
+        </p>
+      )}
+      {error && (
+        <p className="admin-alert-banner" role="alert">
+          {error}
         </p>
       )}
 
       <div className="admin-form-actions">
-        <button className="admin-btn" type="submit">
-          Save Profile
+        <button className="admin-btn" disabled={saving} type="submit">
+          {saving ? 'Saving…' : 'Save Profile'}
         </button>
       </div>
     </form>

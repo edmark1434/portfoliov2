@@ -2,12 +2,16 @@
 
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import AdminModal from '@/components/admin/admin-modal'
+import AdminSubmitButton from '@/components/admin/admin-submit-button'
 import {
   useAdminStore,
   type AdminArticle,
   type ContentStatus,
 } from '@/context/admin-store'
+import { useAdminToast } from '@/context/admin-toast'
 import { ARTICLE_CATEGORIES, type ArticleCategory } from '@/data/articles'
+import AdminBlogEditorPage from '@/pages/admin/AdminBlogEditorPage'
 
 const statuses: ('All' | ContentStatus)[] = [
   'All',
@@ -18,10 +22,18 @@ const statuses: ('All' | ContentStatus)[] = [
 
 export default function AdminBlogPage() {
   const { state, updateArticle, deleteArticle } = useAdminStore()
+  const toast = useAdminToast()
   const [query, setQuery] = useState('')
   const [categoryFilter, setCategoryFilter] = useState<'All' | ArticleCategory>('All')
   const [statusFilter, setStatusFilter] = useState<'All' | ContentStatus>('All')
   const [pendingDelete, setPendingDelete] = useState<AdminArticle | null>(null)
+  const [deleting, setDeleting] = useState(false)
+  const [busyId, setBusyId] = useState<string | null>(null)
+  const [modalState, setModalState] = useState<{
+    open: boolean
+    recordId: string | null
+  }>({ open: false, recordId: null })
+  const [modalSubmitting, setModalSubmitting] = useState(false)
 
   const normalizedQuery = query.trim().toLowerCase()
 
@@ -38,11 +50,48 @@ export default function AdminBlogPage() {
     return matchesCategory && matchesStatus && matchesQuery
   })
 
-  function confirmDelete() {
-    if (!pendingDelete) return
-    deleteArticle(pendingDelete.id)
-    setPendingDelete(null)
+  async function handleTogglePublish(article: AdminArticle) {
+    if (busyId) return
+    const nextStatus: ContentStatus =
+      article.status === 'Published' ? 'Draft' : 'Published'
+    setBusyId(article.id)
+    try {
+      await updateArticle(article.id, { status: nextStatus })
+      toast.success(
+        nextStatus === 'Published' ? 'Article published' : 'Article unpublished',
+        `“${article.title}” is now ${nextStatus}.`,
+      )
+    } catch (err) {
+      toast.error(
+        'Status update failed',
+        err instanceof Error ? err.message : 'Please try again.',
+      )
+    } finally {
+      setBusyId(null)
+    }
   }
+
+  async function confirmDelete() {
+    if (!pendingDelete || deleting) return
+    const target = pendingDelete
+    setDeleting(true)
+    try {
+      await deleteArticle(target.id)
+      setPendingDelete(null)
+      toast.success('Article deleted', `“${target.title}” was removed.`)
+    } catch (err) {
+      toast.error(
+        'Delete failed',
+        err instanceof Error ? err.message : 'Could not delete article.',
+      )
+    } finally {
+      setDeleting(false)
+    }
+  }
+
+  const editingArticle = modalState.recordId
+    ? state.articles.find((a) => a.id === modalState.recordId)
+    : null
 
   return (
     <div className="admin-stack">
@@ -58,9 +107,13 @@ export default function AdminBlogPage() {
           <Link className="admin-btn admin-btn--outline" to="/blog">
             Public Blog ↗
           </Link>
-          <Link className="admin-btn" to="/admin/blog/new">
+          <button
+            className="admin-btn"
+            onClick={() => setModalState({ open: true, recordId: null })}
+            type="button"
+          >
             + Create Article
-          </Link>
+          </button>
         </div>
       </div>
 
@@ -75,15 +128,16 @@ export default function AdminBlogPage() {
             <span>This removes the article from your CMS workspace.</span>
           </div>
           <div className="admin-form-actions">
-            <button
-              className="admin-btn admin-btn--danger"
-              onClick={confirmDelete}
-              type="button"
-            >
-              Confirm Delete
-            </button>
+            <AdminSubmitButton
+              idleLabel="Confirm Delete"
+              isSubmitting={deleting}
+              loadingLabel="Deleting..."
+              onClick={() => void confirmDelete()}
+              variant="danger"
+            />
             <button
               className="admin-btn admin-btn--outline"
+              disabled={deleting}
               onClick={() => setPendingDelete(null)}
               type="button"
             >
@@ -171,12 +225,16 @@ export default function AdminBlogPage() {
                 filtered.map((article) => (
                   <tr key={article.id}>
                     <td>
-                      <Link
-                        className="admin-project-title"
-                        to={`/admin/blog/${article.id}/edit`}
+                      <button
+                        className="admin-project-title admin-inline-btn"
+                        onClick={() =>
+                          setModalState({ open: true, recordId: article.id })
+                        }
+                        style={{ padding: 0, textAlign: 'left' }}
+                        type="button"
                       >
                         {article.title}
-                      </Link>
+                      </button>
                       <div className="admin-row-sub">
                         /blog/{article.slug}
                         {article.tags.length > 0
@@ -195,28 +253,26 @@ export default function AdminBlogPage() {
                     <td className="admin-mono-cell">{article.updatedAt}</td>
                     <td className="admin-td-right">
                       <div className="admin-row-actions">
-                        <Link
-                          className="admin-inline-link"
-                          to={`/admin/blog/${article.id}/edit`}
-                        >
-                          Edit
-                        </Link>
                         <button
                           className="admin-inline-btn"
                           onClick={() =>
-                            updateArticle(article.id, {
-                              status:
-                                article.status === 'Published'
-                                  ? 'Draft'
-                                  : 'Published',
-                            })
+                            setModalState({ open: true, recordId: article.id })
                           }
+                          type="button"
+                        >
+                          Edit
+                        </button>
+                        <button
+                          className="admin-inline-btn"
+                          disabled={busyId === article.id}
+                          onClick={() => void handleTogglePublish(article)}
                           type="button"
                         >
                           {article.status === 'Published' ? 'Unpublish' : 'Publish'}
                         </button>
                         <button
                           className="admin-inline-btn admin-inline-btn--danger"
+                          disabled={busyId === article.id}
                           onClick={() => setPendingDelete(article)}
                           type="button"
                         >
@@ -231,6 +287,34 @@ export default function AdminBlogPage() {
           </table>
         </div>
       </div>
+
+      <AdminModal
+        onClose={() => {
+          setModalState({ open: false, recordId: null })
+          setModalSubmitting(false)
+        }}
+        open={modalState.open}
+        preventClose={modalSubmitting}
+        size="xl"
+        subtitle={
+          editingArticle
+            ? `Editing “${editingArticle.title}”`
+            : 'Write a new technical note or engineering article.'
+        }
+        title={editingArticle ? 'Edit Article' : 'Create Article'}
+      >
+        <AdminBlogEditorPage
+          key={modalState.recordId ?? 'new-article'}
+          modalMode
+          onCancel={() => setModalState({ open: false, recordId: null })}
+          onSubmittingChange={setModalSubmitting}
+          onSuccess={() => {
+            setModalState({ open: false, recordId: null })
+            setModalSubmitting(false)
+          }}
+          recordId={modalState.recordId}
+        />
+      </AdminModal>
     </div>
   )
 }

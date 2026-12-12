@@ -138,7 +138,11 @@ export default function HeroIntroduction() {
 
   const badgeHandle = `@${profile.firstName.toLowerCase().replace(/[^a-z0-9]/g, '') || 'edmark'}`
   const badgeStatus = profile.availability ? 'Available' : 'Open'
-  const badgePhotoUrl = settings.lanyardPhotoUrl || profile.photoUrl
+  const lanyardPhotoUrl =
+    settings.lanyardPhotoUrl === '/art/portrait-placeholder.svg'
+      ? ''
+      : settings.lanyardPhotoUrl
+  const badgePhotoUrl = lanyardPhotoUrl || profile.photoUrl
 
   const staticCard = (
     <StaticIdCard

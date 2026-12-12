@@ -2,6 +2,8 @@
 
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import AdminModal from '@/components/admin/admin-modal'
+import AdminSubmitButton from '@/components/admin/admin-submit-button'
 import {
   SKILL_CATEGORIES,
   SKILL_LEVELS,
@@ -10,13 +12,23 @@ import {
   type SkillCategory,
   type SkillExperienceLevel,
 } from '@/context/admin-store'
+import { useAdminToast } from '@/context/admin-toast'
+import AdminSkillEditorPage from '@/pages/admin/AdminSkillEditorPage'
 
 export default function AdminSkillsPage() {
   const { state, updateSkill, deleteSkill } = useAdminStore()
+  const toast = useAdminToast()
   const [query, setQuery] = useState('')
   const [categoryFilter, setCategoryFilter] = useState<'All' | SkillCategory>('All')
   const [levelFilter, setLevelFilter] = useState<'All' | SkillExperienceLevel>('All')
   const [pendingDelete, setPendingDelete] = useState<AdminSkill | null>(null)
+  const [deleting, setDeleting] = useState(false)
+  const [busyId, setBusyId] = useState<string | null>(null)
+  const [modalState, setModalState] = useState<{
+    open: boolean
+    recordId: string | null
+  }>({ open: false, recordId: null })
+  const [modalSubmitting, setModalSubmitting] = useState(false)
 
   const normalizedQuery = query.trim().toLowerCase()
 
@@ -44,11 +56,47 @@ export default function AdminSkillsPage() {
     return state.collections.labs.find((l) => l.id === labId)?.title ?? labId
   }
 
-  function confirmDelete() {
-    if (!pendingDelete) return
-    deleteSkill(pendingDelete.id)
-    setPendingDelete(null)
+  async function handleToggleVisible(skill: AdminSkill) {
+    if (busyId) return
+    const nextVisible = !skill.visible
+    setBusyId(skill.id)
+    try {
+      await updateSkill(skill.id, { visible: nextVisible })
+      toast.success(
+        nextVisible ? 'Skill visible' : 'Skill hidden',
+        `“${skill.name}” updated.`,
+      )
+    } catch (err) {
+      toast.error(
+        'Update failed',
+        err instanceof Error ? err.message : 'Please try again.',
+      )
+    } finally {
+      setBusyId(null)
+    }
   }
+
+  async function confirmDelete() {
+    if (!pendingDelete || deleting) return
+    const target = pendingDelete
+    setDeleting(true)
+    try {
+      await deleteSkill(target.id)
+      setPendingDelete(null)
+      toast.success('Skill deleted', `“${target.name}” was removed.`)
+    } catch (err) {
+      toast.error(
+        'Delete failed',
+        err instanceof Error ? err.message : 'Could not delete skill.',
+      )
+    } finally {
+      setDeleting(false)
+    }
+  }
+
+  const editingSkill = modalState.recordId
+    ? state.skills.find((s) => s.id === modalState.recordId)
+    : null
 
   return (
     <div className="admin-stack">
@@ -64,9 +112,13 @@ export default function AdminSkillsPage() {
           <Link className="admin-btn admin-btn--outline" to="/skills">
             Public Skills ↗
           </Link>
-          <Link className="admin-btn" to="/admin/skills/new">
+          <button
+            className="admin-btn"
+            onClick={() => setModalState({ open: true, recordId: null })}
+            type="button"
+          >
             + Add Skill
-          </Link>
+          </button>
         </div>
       </div>
 
@@ -81,15 +133,16 @@ export default function AdminSkillsPage() {
             <span>This removes the skill from your CMS workspace.</span>
           </div>
           <div className="admin-form-actions">
-            <button
-              className="admin-btn admin-btn--danger"
-              onClick={confirmDelete}
-              type="button"
-            >
-              Confirm Delete
-            </button>
+            <AdminSubmitButton
+              idleLabel="Confirm Delete"
+              isSubmitting={deleting}
+              loadingLabel="Deleting..."
+              onClick={() => void confirmDelete()}
+              variant="danger"
+            />
             <button
               className="admin-btn admin-btn--outline"
+              disabled={deleting}
               onClick={() => setPendingDelete(null)}
               type="button"
             >
@@ -188,12 +241,16 @@ export default function AdminSkillsPage() {
                     <tr key={skill.id}>
                       <td>
                         <div className="admin-project-cell">
-                          <Link
-                            className="admin-project-title"
-                            to={`/admin/skills/${skill.id}/edit`}
+                          <button
+                            className="admin-project-title admin-inline-btn"
+                            onClick={() =>
+                              setModalState({ open: true, recordId: skill.id })
+                            }
+                            style={{ padding: 0, textAlign: 'left' }}
+                            type="button"
                           >
                             {skill.name}
-                          </Link>
+                          </button>
                           {!skill.visible && (
                             <span className="admin-status admin-status--archived">
                               Hidden
@@ -215,23 +272,26 @@ export default function AdminSkillsPage() {
                       </td>
                       <td className="admin-td-right">
                         <div className="admin-row-actions">
-                          <Link
-                            className="admin-inline-link"
-                            to={`/admin/skills/${skill.id}/edit`}
-                          >
-                            Edit
-                          </Link>
                           <button
                             className="admin-inline-btn"
                             onClick={() =>
-                              updateSkill(skill.id, { visible: !skill.visible })
+                              setModalState({ open: true, recordId: skill.id })
                             }
+                            type="button"
+                          >
+                            Edit
+                          </button>
+                          <button
+                            className="admin-inline-btn"
+                            disabled={busyId === skill.id}
+                            onClick={() => void handleToggleVisible(skill)}
                             type="button"
                           >
                             {skill.visible ? 'Hide' : 'Show'}
                           </button>
                           <button
                             className="admin-inline-btn admin-inline-btn--danger"
+                            disabled={busyId === skill.id}
                             onClick={() => setPendingDelete(skill)}
                             type="button"
                           >
@@ -247,6 +307,34 @@ export default function AdminSkillsPage() {
           </table>
         </div>
       </div>
+
+      <AdminModal
+        onClose={() => {
+          setModalState({ open: false, recordId: null })
+          setModalSubmitting(false)
+        }}
+        open={modalState.open}
+        preventClose={modalSubmitting}
+        size="lg"
+        subtitle={
+          editingSkill
+            ? `Editing “${editingSkill.name}”`
+            : 'Add a technical skill, category, and experience level.'
+        }
+        title={editingSkill ? 'Edit Skill' : 'Add Skill'}
+      >
+        <AdminSkillEditorPage
+          key={modalState.recordId ?? 'new-skill'}
+          modalMode
+          onCancel={() => setModalState({ open: false, recordId: null })}
+          onSubmittingChange={setModalSubmitting}
+          onSuccess={() => {
+            setModalState({ open: false, recordId: null })
+            setModalSubmitting(false)
+          }}
+          recordId={modalState.recordId}
+        />
+      </AdminModal>
     </div>
   )
 }

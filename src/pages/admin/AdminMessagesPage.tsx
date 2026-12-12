@@ -1,7 +1,9 @@
 'use client'
 
 import { useState } from 'react'
+import AdminSubmitButton from '@/components/admin/admin-submit-button'
 import { useAdminStore, type CmsMessage } from '@/context/admin-store'
+import { useAdminToast } from '@/context/admin-toast'
 
 type MessageTab = 'Inbox' | 'Unread' | 'Archived' | 'Spam'
 
@@ -14,6 +16,7 @@ export default function AdminMessagesPage() {
     toggleMessageSpam,
     deleteMessage,
   } = useAdminStore()
+  const toast = useAdminToast()
 
   const [activeTab, setActiveTab] = useState<MessageTab>('Inbox')
   const [query, setQuery] = useState('')
@@ -21,6 +24,7 @@ export default function AdminMessagesPage() {
     state.messages.find((m) => !m.archived && !m.spam)?.id ?? null,
   )
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false)
+  const [busyAction, setBusyAction] = useState(false)
 
   const unreadCount = state.messages.filter(
     (m) => !m.read && !m.archived && !m.spam,
@@ -57,15 +61,78 @@ export default function AdminMessagesPage() {
     setSelectedId(msg.id)
     setConfirmDeleteOpen(false)
     if (!msg.read) {
-      markMessageRead(msg.id, true)
+      void markMessageRead(msg.id, true).catch(() => {})
     }
   }
 
-  function handleConfirmDelete() {
-    if (!selected) return
-    deleteMessage(selected.id)
-    setConfirmDeleteOpen(false)
-    setSelectedId(null)
+  async function handleConfirmDelete() {
+    if (!selected || busyAction) return
+    const target = selected
+    setBusyAction(true)
+    try {
+      await deleteMessage(target.id)
+      setConfirmDeleteOpen(false)
+      setSelectedId(null)
+      toast.success('Message deleted', `“${target.subject}” was removed.`)
+    } catch (err) {
+      toast.error(
+        'Delete failed',
+        err instanceof Error ? err.message : 'Could not delete message.',
+      )
+    } finally {
+      setBusyAction(false)
+    }
+  }
+
+  async function handleToggleArchive(msg: CmsMessage) {
+    if (busyAction) return
+    setBusyAction(true)
+    try {
+      await toggleMessageArchive(msg.id)
+      toast.success(
+        msg.archived ? 'Message restored to Inbox' : 'Message archived',
+        msg.subject,
+      )
+    } catch (err) {
+      toast.error(
+        'Action failed',
+        err instanceof Error ? err.message : 'Please try again.',
+      )
+    } finally {
+      setBusyAction(false)
+    }
+  }
+
+  async function handleToggleRead(msg: CmsMessage) {
+    if (busyAction) return
+    setBusyAction(true)
+    try {
+      await toggleMessageRead(msg.id)
+      toast.info(msg.read ? 'Marked as unread' : 'Marked as read', msg.subject)
+    } catch (err) {
+      toast.error(
+        'Action failed',
+        err instanceof Error ? err.message : 'Please try again.',
+      )
+    } finally {
+      setBusyAction(false)
+    }
+  }
+
+  async function handleToggleSpam(msg: CmsMessage) {
+    if (busyAction) return
+    setBusyAction(true)
+    try {
+      await toggleMessageSpam(msg.id)
+      toast.info(msg.spam ? 'Removed from spam' : 'Marked as spam', msg.subject)
+    } catch (err) {
+      toast.error(
+        'Action failed',
+        err instanceof Error ? err.message : 'Please try again.',
+      )
+    } finally {
+      setBusyAction(false)
+    }
   }
 
   const tabs: { key: MessageTab; label: string }[] = [
@@ -216,15 +283,16 @@ export default function AdminMessagesPage() {
                       <span>This permanently removes the message from your inbox.</span>
                     </div>
                     <div className="admin-form-actions">
-                      <button
-                        className="admin-btn admin-btn--danger"
-                        onClick={handleConfirmDelete}
-                        type="button"
-                      >
-                        Confirm Delete
-                      </button>
+                      <AdminSubmitButton
+                        idleLabel="Confirm Delete"
+                        isSubmitting={busyAction}
+                        loadingLabel="Deleting..."
+                        onClick={() => void handleConfirmDelete()}
+                        variant="danger"
+                      />
                       <button
                         className="admin-btn admin-btn--outline"
+                        disabled={busyAction}
                         onClick={() => setConfirmDeleteOpen(false)}
                         type="button"
                       >
@@ -242,27 +310,31 @@ export default function AdminMessagesPage() {
                     </a>
                     <button
                       className="admin-btn admin-btn--outline"
-                      onClick={() => toggleMessageArchive(selected.id)}
+                      disabled={busyAction}
+                      onClick={() => void handleToggleArchive(selected)}
                       type="button"
                     >
                       {selected.archived ? 'Move to Inbox' : 'Archive'}
                     </button>
                     <button
                       className="admin-btn admin-btn--outline"
-                      onClick={() => toggleMessageRead(selected.id)}
+                      disabled={busyAction}
+                      onClick={() => void handleToggleRead(selected)}
                       type="button"
                     >
                       {selected.read ? 'Mark Unread' : 'Mark Read'}
                     </button>
                     <button
                       className="admin-btn admin-btn--outline"
-                      onClick={() => toggleMessageSpam(selected.id)}
+                      disabled={busyAction}
+                      onClick={() => void handleToggleSpam(selected)}
                       type="button"
                     >
                       {selected.spam ? 'Not Spam' : 'Mark Spam'}
                     </button>
                     <button
                       className="admin-btn admin-btn--outline"
+                      disabled={busyAction}
                       onClick={() => setConfirmDeleteOpen(true)}
                       type="button"
                     >

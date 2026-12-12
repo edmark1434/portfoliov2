@@ -2,23 +2,28 @@
 
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
+import AdminModal from '@/components/admin/admin-modal'
+import AdminSubmitButton from '@/components/admin/admin-submit-button'
 import CertificateDetailModal from '@/components/certificates/certificate-detail-modal'
 import {
   useAdminStore,
   type AdminCertificate,
 } from '@/context/admin-store'
+import { useAdminToast } from '@/context/admin-toast'
 import {
   CERTIFICATE_CATEGORIES,
   getCertificateYear,
   getCredentialStatus,
   type CertificateFilter,
 } from '@/data/certificates'
+import AdminCertificateEditorPage from '@/pages/admin/AdminCertificateEditorPage'
 
 type StatusFilter = 'All' | 'Published' | 'Draft'
 type SortOption = 'order' | 'date-desc' | 'date-asc'
 
 export default function AdminCertificatesPage() {
   const { state, updateCertificate, deleteCertificate } = useAdminStore()
+  const toast = useAdminToast()
   const [search, setSearch] = useState('')
   const [categoryFilter, setCategoryFilter] = useState<CertificateFilter>('All')
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('All')
@@ -26,7 +31,14 @@ export default function AdminCertificatesPage() {
   const [pendingDelete, setPendingDelete] = useState<AdminCertificate | null>(
     null,
   )
+  const [deleting, setDeleting] = useState(false)
+  const [busyId, setBusyId] = useState<string | null>(null)
   const [previewCert, setPreviewCert] = useState<AdminCertificate | null>(null)
+  const [modalState, setModalState] = useState<{
+    open: boolean
+    recordId: string | null
+  }>({ open: false, recordId: null })
+  const [modalSubmitting, setModalSubmitting] = useState(false)
 
   const totalCount = state.certificates.length
   const publishedCount = state.certificates.filter((c) => c.isPublished).length
@@ -57,16 +69,84 @@ export default function AdminCertificatesPage() {
     })
   }, [categoryFilter, search, sortBy, state.certificates, statusFilter])
 
-  function handleMoveOrder(cert: AdminCertificate, direction: -1 | 1) {
+  async function handleMoveOrder(cert: AdminCertificate, direction: -1 | 1) {
+    if (busyId) return
     const nextOrder = Math.max(0, cert.sortOrder + direction)
-    updateCertificate(cert.id, { sortOrder: nextOrder })
+    setBusyId(cert.id)
+    try {
+      await updateCertificate(cert.id, { sortOrder: nextOrder })
+      toast.info('Order updated', `“${cert.title}” moved to position ${nextOrder}.`)
+    } catch (err) {
+      toast.error(
+        'Reorder failed',
+        err instanceof Error ? err.message : 'Please try again.',
+      )
+    } finally {
+      setBusyId(null)
+    }
   }
 
-  function confirmDelete() {
-    if (!pendingDelete) return
-    deleteCertificate(pendingDelete.id)
-    setPendingDelete(null)
+  async function handleToggleFeatured(cert: AdminCertificate) {
+    if (busyId) return
+    const nextFeatured = !cert.isFeatured
+    setBusyId(cert.id)
+    try {
+      await updateCertificate(cert.id, { isFeatured: nextFeatured })
+      toast.success(
+        nextFeatured ? 'Certificate featured' : 'Removed from featured',
+        `“${cert.title}” updated.`,
+      )
+    } catch (err) {
+      toast.error(
+        'Update failed',
+        err instanceof Error ? err.message : 'Please try again.',
+      )
+    } finally {
+      setBusyId(null)
+    }
   }
+
+  async function handleTogglePublished(cert: AdminCertificate) {
+    if (busyId) return
+    const nextPublished = !cert.isPublished
+    setBusyId(cert.id)
+    try {
+      await updateCertificate(cert.id, { isPublished: nextPublished })
+      toast.success(
+        nextPublished ? 'Certificate published' : 'Certificate unpublished',
+        `“${cert.title}” updated.`,
+      )
+    } catch (err) {
+      toast.error(
+        'Status update failed',
+        err instanceof Error ? err.message : 'Please try again.',
+      )
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  async function confirmDelete() {
+    if (!pendingDelete || deleting) return
+    const target = pendingDelete
+    setDeleting(true)
+    try {
+      await deleteCertificate(target.id)
+      setPendingDelete(null)
+      toast.success('Certificate deleted', `“${target.title}” was permanently removed.`)
+    } catch (err) {
+      toast.error(
+        'Delete failed',
+        err instanceof Error ? err.message : 'Could not delete certificate.',
+      )
+    } finally {
+      setDeleting(false)
+    }
+  }
+
+  const editingCert = modalState.recordId
+    ? state.certificates.find((c) => c.id === modalState.recordId)
+    : null
 
   return (
     <div className="admin-stack">
@@ -83,9 +163,13 @@ export default function AdminCertificatesPage() {
           <Link className="admin-btn admin-btn--outline" to="/certificates">
             Public Certificates ↗
           </Link>
-          <Link className="admin-btn" to="/admin/certificates/new">
+          <button
+            className="admin-btn"
+            onClick={() => setModalState({ open: true, recordId: null })}
+            type="button"
+          >
             + Add Certificate
-          </Link>
+          </button>
         </div>
       </div>
 
@@ -120,15 +204,16 @@ export default function AdminCertificatesPage() {
             <span>This removes the certificate record permanently.</span>
           </div>
           <div className="admin-form-actions">
-            <button
-              className="admin-btn admin-btn--danger"
-              onClick={confirmDelete}
-              type="button"
-            >
-              Confirm Delete
-            </button>
+            <AdminSubmitButton
+              idleLabel="Confirm Delete"
+              isSubmitting={deleting}
+              loadingLabel="Deleting..."
+              onClick={() => void confirmDelete()}
+              variant="danger"
+            />
             <button
               className="admin-btn admin-btn--outline"
+              disabled={deleting}
               onClick={() => setPendingDelete(null)}
               type="button"
             >
@@ -236,7 +321,8 @@ export default function AdminCertificatesPage() {
                         <button
                           aria-label={`Move ${cert.title} up`}
                           className="admin-chip"
-                          onClick={() => handleMoveOrder(cert, -1)}
+                          disabled={busyId === cert.id}
+                          onClick={() => void handleMoveOrder(cert, -1)}
                           type="button"
                         >
                           ↑
@@ -244,7 +330,8 @@ export default function AdminCertificatesPage() {
                         <button
                           aria-label={`Move ${cert.title} down`}
                           className="admin-chip"
-                          onClick={() => handleMoveOrder(cert, 1)}
+                          disabled={busyId === cert.id}
+                          onClick={() => void handleMoveOrder(cert, 1)}
                           type="button"
                         >
                           ↓
@@ -262,34 +349,32 @@ export default function AdminCertificatesPage() {
                         </button>
                         <button
                           className="admin-chip"
-                          onClick={() =>
-                            updateCertificate(cert.id, {
-                              isFeatured: !cert.isFeatured,
-                            })
-                          }
+                          disabled={busyId === cert.id}
+                          onClick={() => void handleToggleFeatured(cert)}
                           type="button"
                         >
                           {cert.isFeatured ? 'Unfeature' : 'Feature'}
                         </button>
                         <button
                           className="admin-chip"
-                          onClick={() =>
-                            updateCertificate(cert.id, {
-                              isPublished: !cert.isPublished,
-                            })
-                          }
+                          disabled={busyId === cert.id}
+                          onClick={() => void handleTogglePublished(cert)}
                           type="button"
                         >
                           {cert.isPublished ? 'Unpublish' : 'Publish'}
                         </button>
-                        <Link
+                        <button
                           className="admin-chip"
-                          to={`/admin/certificates/${cert.id}/edit`}
+                          onClick={() =>
+                            setModalState({ open: true, recordId: cert.id })
+                          }
+                          type="button"
                         >
                           Edit
-                        </Link>
+                        </button>
                         <button
                           className="admin-chip admin-chip--danger"
+                          disabled={busyId === cert.id}
                           onClick={() => setPendingDelete(cert)}
                           type="button"
                         >
@@ -316,6 +401,34 @@ export default function AdminCertificatesPage() {
         certificate={previewCert}
         onClose={() => setPreviewCert(null)}
       />
+
+      <AdminModal
+        onClose={() => {
+          setModalState({ open: false, recordId: null })
+          setModalSubmitting(false)
+        }}
+        open={modalState.open}
+        preventClose={modalSubmitting}
+        size="xl"
+        subtitle={
+          editingCert
+            ? `Editing “${editingCert.title}”`
+            : 'Add a certification, training record, or verified credential.'
+        }
+        title={editingCert ? 'Edit Certificate' : 'Add Certificate'}
+      >
+        <AdminCertificateEditorPage
+          key={modalState.recordId ?? 'new-certificate'}
+          modalMode
+          onCancel={() => setModalState({ open: false, recordId: null })}
+          onSubmittingChange={setModalSubmitting}
+          onSuccess={() => {
+            setModalState({ open: false, recordId: null })
+            setModalSubmitting(false)
+          }}
+          recordId={modalState.recordId}
+        />
+      </AdminModal>
     </div>
   )
 }

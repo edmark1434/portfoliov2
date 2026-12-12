@@ -1,14 +1,39 @@
 'use client'
 
-import { useRef, useState, type ChangeEvent, type FormEvent } from 'react'
+import {
+  useRef,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+} from 'react'
 import { Link } from 'react-router-dom'
-import { useAdminStore, type AdminProfile } from '@/context/admin-store'
+import AdminSubmitButton from '@/components/admin/admin-submit-button'
+import {
+  useAdminStore,
+  type AdminMediaAsset,
+  type AdminProfile,
+  type MediaFileType,
+} from '@/context/admin-store'
+import { useAdminToast } from '@/context/admin-toast'
+
+function getMediaFileType(file: File): MediaFileType {
+  const mimeType = file.type.toLowerCase()
+  if (mimeType.includes('svg')) return 'SVG'
+  if (mimeType.includes('png')) return 'PNG'
+  if (mimeType.includes('jpeg')) return 'JPEG'
+  if (mimeType.includes('webp')) return 'WebP'
+  if (mimeType.includes('gif')) return 'GIF'
+  return 'Image'
+}
 
 export default function AdminProfilePage() {
-  const { state, updateProfile } = useAdminStore()
+  const { state, createMediaAsset, updateProfile } = useAdminStore()
+  const toast = useAdminToast()
   const [form, setForm] = useState<AdminProfile>(state.profile)
   const [saved, setSaved] = useState(false)
   const [error, setError] = useState('')
+  const [uploadingPhoto, setUploadingPhoto] = useState(false)
+  const [saving, setSaving] = useState(false)
 
   const photoInputRef = useRef<HTMLInputElement>(null)
   const resumeInputRef = useRef<HTMLInputElement>(null)
@@ -22,17 +47,38 @@ export default function AdminProfilePage() {
     setForm((prev) => ({ ...prev, [key]: value }))
   }
 
-  function handlePhotoUpload(event: ChangeEvent<HTMLInputElement>) {
+  async function handlePhotoUpload(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
-    if (!file) return
-    const reader = new FileReader()
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        updateField('photoUrl', reader.result)
-      }
-    }
-    reader.readAsDataURL(file)
     event.target.value = ''
+    if (!file) return
+
+    setError('')
+    setSaved(false)
+    setUploadingPhoto(true)
+    try {
+      const asset: Omit<AdminMediaAsset, 'id' | 'uploadedAt'> = {
+        fileName: file.name,
+        url: '',
+        folder: 'Profile',
+        fileType: getMediaFileType(file),
+        sizeBytes: file.size,
+        dimensions: 'Profile photo',
+      }
+      const uploaded = await createMediaAsset(asset, file)
+      setForm((prev) => ({
+        ...prev,
+        photoUrl: uploaded.url,
+        photoMediaId: uploaded.id,
+      }))
+    } catch (uploadError) {
+      setError(
+        uploadError instanceof Error
+          ? uploadError.message
+          : 'Profile photo upload failed.',
+      )
+    } finally {
+      setUploadingPhoto(false)
+    }
   }
 
   function handleResumeUpload(event: ChangeEvent<HTMLInputElement>) {
@@ -75,8 +121,9 @@ export default function AdminProfilePage() {
     )
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (saving || uploadingPhoto) return
     if (!form.fullName.trim()) {
       setError('Full name is required.')
       return
@@ -97,9 +144,23 @@ export default function AdminProfilePage() {
       ),
     }
 
-    updateProfile(cleaned)
-    setForm(cleaned)
-    setSaved(true)
+    setSaving(true)
+    setError('')
+    try {
+      await updateProfile(cleaned)
+      setForm(cleaned)
+      setSaved(true)
+      toast.success('Profile updated', 'Your profile changes were saved to the database.')
+    } catch (saveError) {
+      const msg =
+        saveError instanceof Error
+          ? saveError.message
+          : 'Profile changes could not be saved.'
+      setError(msg)
+      toast.error('Could not save profile', msg)
+    } finally {
+      setSaving(false)
+    }
   }
 
   return (
@@ -145,16 +206,19 @@ export default function AdminProfilePage() {
                 <button
                   className="admin-btn admin-btn--outline"
                   onClick={() => photoInputRef.current?.click()}
+                  disabled={uploadingPhoto || saving}
                   type="button"
                 >
-                  Upload / Change Photo
+                  {uploadingPhoto ? 'Uploading Photo…' : 'Upload / Change Photo'}
                 </button>
                 {form.photoUrl !== '/art/portrait-placeholder.svg' && (
                   <button
                     className="admin-inline-btn"
-                    onClick={() =>
+                    disabled={uploadingPhoto || saving}
+                    onClick={() => {
                       updateField('photoUrl', '/art/portrait-placeholder.svg')
-                    }
+                      updateField('photoMediaId', '')
+                    }}
                     type="button"
                   >
                     Reset Placeholder
@@ -385,9 +449,13 @@ export default function AdminProfilePage() {
         )}
 
         <div className="admin-form-actions">
-          <button className="admin-btn" type="submit">
-            Save Changes
-          </button>
+          <AdminSubmitButton
+            disabled={uploadingPhoto}
+            idleLabel="Save Changes"
+            isSubmitting={saving}
+            loadingLabel="Saving..."
+            type="submit"
+          />
         </div>
       </form>
     </div>

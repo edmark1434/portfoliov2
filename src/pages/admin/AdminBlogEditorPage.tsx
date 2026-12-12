@@ -1,13 +1,16 @@
 'use client'
 
-import { useState, type ChangeEvent } from 'react'
+import { useEffect, useState, type ChangeEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import type { AdminModalEditorProps } from '@/components/admin/admin-modal'
+import AdminSubmitButton from '@/components/admin/admin-submit-button'
 import MarkdownContent from '@/components/blog/markdown-content'
 import {
   useAdminStore,
   type AdminArticle,
   type ContentStatus,
 } from '@/context/admin-store'
+import { useAdminToast } from '@/context/admin-toast'
 import { ARTICLE_CATEGORIES, type ArticleCategory } from '@/data/articles'
 
 function slugify(value: string) {
@@ -48,10 +51,18 @@ function toForm(article: AdminArticle): ArticleForm {
   }
 }
 
-export default function AdminBlogEditorPage() {
-  const { id } = useParams()
+export default function AdminBlogEditorPage({
+  modalMode = false,
+  recordId,
+  onSuccess,
+  onCancel,
+  onSubmittingChange,
+}: AdminModalEditorProps = {}) {
+  const params = useParams()
+  const id = modalMode ? recordId ?? undefined : params.id
   const navigate = useNavigate()
   const { state, createArticle, updateArticle, deleteArticle } = useAdminStore()
+  const toast = useAdminToast()
 
   const existing = id ? state.articles.find((a) => a.id === id) : undefined
   const isEditing = Boolean(existing)
@@ -80,6 +91,15 @@ export default function AdminBlogEditorPage() {
   const [errorMessage, setErrorMessage] = useState('')
   const [savedNotice, setSavedNotice] = useState('')
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false)
+  const [submittingAction, setSubmittingAction] = useState<
+    null | 'draft' | 'publish' | 'delete'
+  >(null)
+
+  const isBusy = submittingAction !== null
+
+  useEffect(() => {
+    onSubmittingChange?.(isBusy)
+  }, [isBusy, onSubmittingChange])
 
   function handleTitleChange(value: string) {
     setForm((prev) => ({
@@ -110,9 +130,14 @@ export default function AdminBlogEditorPage() {
     }))
   }
 
-  function save(targetStatus?: ContentStatus) {
+  async function save(targetStatus?: ContentStatus) {
+    if (isBusy) return
     if (!form.title.trim()) {
       setErrorMessage('Article title is required.')
+      return
+    }
+    if (!form.content.trim()) {
+      setErrorMessage('Article content is required.')
       return
     }
 
@@ -136,62 +161,109 @@ export default function AdminBlogEditorPage() {
     }
 
     setErrorMessage('')
-    setForm((prev) => ({ ...prev, slug: cleanSlug, status: nextStatus }))
+    setSavedNotice('')
+    setSubmittingAction(nextStatus === 'Published' ? 'publish' : 'draft')
 
-    if (existing) {
-      updateArticle(existing.id, payload)
-      setSavedNotice(
-        nextStatus === 'Published'
-          ? 'Article published and updated.'
-          : 'Article saved.',
-      )
-    } else {
-      const created = createArticle(payload)
-      navigate(`/admin/blog/${created.id}/edit`, { replace: true })
+    try {
+      if (existing) {
+        await updateArticle(existing.id, payload)
+        setForm((prev) => ({ ...prev, slug: cleanSlug, status: nextStatus }))
+        toast.success(
+          nextStatus === 'Published' ? 'Article updated & published' : 'Article updated',
+          `“${payload.title}” was saved.`,
+        )
+        if (modalMode) {
+          onSuccess?.()
+        } else {
+          setSavedNotice(
+            nextStatus === 'Published'
+              ? 'Article published and updated.'
+              : 'Article saved.',
+          )
+        }
+      } else {
+        const created = await createArticle(payload)
+        setForm((prev) => ({ ...prev, slug: cleanSlug, status: nextStatus }))
+        toast.success(
+          nextStatus === 'Published' ? 'Article published' : 'Article draft created',
+          `“${payload.title}” was saved.`,
+        )
+        if (modalMode) {
+          onSuccess?.()
+        } else {
+          navigate(`/admin/blog/${created.id}/edit`, { replace: true })
+        }
+      }
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : 'Failed to save article.'
+      setErrorMessage(msg)
+      toast.error('Could not save article', msg)
+    } finally {
+      setSubmittingAction(null)
     }
   }
 
-  function handleDelete() {
-    if (!existing) return
-    deleteArticle(existing.id)
-    navigate('/admin/blog')
+  async function handleDelete() {
+    if (!existing || isBusy) return
+    setSubmittingAction('delete')
+    try {
+      await deleteArticle(existing.id)
+      toast.success('Article deleted', `“${existing.title}” was removed.`)
+      if (modalMode) {
+        onSuccess?.()
+      } else {
+        navigate('/admin/blog')
+      }
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : 'Failed to delete article.'
+      setErrorMessage(msg)
+      toast.error('Could not delete article', msg)
+    } finally {
+      setSubmittingAction(null)
+    }
   }
 
   return (
     <div className="admin-stack">
-      <div className="admin-editor-topbar">
-        <div className="admin-editor-crumb">
-          <Link className="admin-inline-link" to="/admin/blog">
-            ← Articles
-          </Link>
-          <span aria-hidden="true">/</span>
-          <strong>{isEditing ? form.title || 'Article Editor' : 'Create Article'}</strong>
-        </div>
+      {!modalMode && (
+        <div className="admin-editor-topbar">
+          <div className="admin-editor-crumb">
+            <Link className="admin-inline-link" to="/admin/blog">
+              ← Articles
+            </Link>
+            <span aria-hidden="true">/</span>
+            <strong>{isEditing ? form.title || 'Article Editor' : 'Create Article'}</strong>
+          </div>
 
-        <div className="admin-header-btns">
-          <button
-            className="admin-btn admin-btn--outline"
-            onClick={() => save('Draft')}
-            type="button"
-          >
-            Save
-          </button>
-          <button
-            className="admin-btn admin-btn--outline"
-            onClick={() => setPreviewOpen((open) => !open)}
-            type="button"
-          >
-            {previewOpen ? 'Close Preview' : 'Preview'}
-          </button>
-          <button
-            className="admin-btn"
-            onClick={() => save('Published')}
-            type="button"
-          >
-            Publish
-          </button>
+          <div className="admin-header-btns">
+            <AdminSubmitButton
+              disabled={isBusy}
+              idleLabel="Save Draft"
+              isSubmitting={submittingAction === 'draft'}
+              loadingLabel="Saving..."
+              onClick={() => void save('Draft')}
+              variant="outline"
+            />
+            <button
+              className="admin-btn admin-btn--outline"
+              disabled={isBusy}
+              onClick={() => setPreviewOpen((open) => !open)}
+              type="button"
+            >
+              {previewOpen ? 'Close Preview' : 'Preview'}
+            </button>
+            <AdminSubmitButton
+              disabled={isBusy}
+              idleLabel={isEditing ? 'Update & Publish' : 'Publish'}
+              isSubmitting={submittingAction === 'publish'}
+              loadingLabel={isEditing ? 'Updating...' : 'Saving...'}
+              onClick={() => void save('Published')}
+            />
+          </div>
         </div>
-      </div>
+      )}
 
       {errorMessage && (
         <div className="admin-alert-banner" role="alert">
@@ -445,6 +517,7 @@ export default function AdminBlogEditorPage() {
                 {!confirmDeleteOpen ? (
                   <button
                     className="admin-inline-btn admin-inline-btn--danger"
+                    disabled={isBusy}
                     onClick={() => setConfirmDeleteOpen(true)}
                     type="button"
                   >
@@ -454,15 +527,17 @@ export default function AdminBlogEditorPage() {
                   <div className="admin-danger-confirm">
                     <p>Remove this article?</p>
                     <div className="admin-form-actions">
-                      <button
-                        className="admin-btn admin-btn--danger"
-                        onClick={handleDelete}
-                        type="button"
-                      >
-                        Confirm
-                      </button>
+                      <AdminSubmitButton
+                        disabled={isBusy}
+                        idleLabel="Confirm"
+                        isSubmitting={submittingAction === 'delete'}
+                        loadingLabel="Deleting..."
+                        onClick={() => void handleDelete()}
+                        variant="danger"
+                      />
                       <button
                         className="admin-btn admin-btn--outline"
+                        disabled={isBusy}
                         onClick={() => setConfirmDeleteOpen(false)}
                         type="button"
                       >
@@ -476,6 +551,44 @@ export default function AdminBlogEditorPage() {
           </div>
         </aside>
       </div>
+
+      {modalMode && (
+        <div className="admin-modal-footer">
+          <div className="admin-modal-footer-left">
+            <button
+              className="admin-btn admin-btn--outline"
+              disabled={isBusy}
+              onClick={() => setPreviewOpen((open) => !open)}
+              type="button"
+            >
+              {previewOpen ? 'Hide Preview' : 'Preview'}
+            </button>
+          </div>
+          <button
+            className="admin-btn admin-btn--outline"
+            disabled={isBusy}
+            onClick={onCancel}
+            type="button"
+          >
+            Cancel
+          </button>
+          <AdminSubmitButton
+            disabled={isBusy}
+            idleLabel="Save Draft"
+            isSubmitting={submittingAction === 'draft'}
+            loadingLabel="Saving..."
+            onClick={() => void save('Draft')}
+            variant="outline"
+          />
+          <AdminSubmitButton
+            disabled={isBusy}
+            idleLabel={isEditing ? 'Save Changes' : 'Publish Article'}
+            isSubmitting={submittingAction === 'publish'}
+            loadingLabel={isEditing ? 'Updating...' : 'Saving...'}
+            onClick={() => void save('Published')}
+          />
+        </div>
+      )}
     </div>
   )
 }

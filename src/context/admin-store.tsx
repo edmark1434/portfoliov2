@@ -268,6 +268,7 @@ export type AdminProfile = {
   location: string
   availability: string
   photoUrl: string
+  photoMediaId: string
   githubUrl: string
   linkedinUrl: string
   otherLinks: SocialLinkEntry[]
@@ -1025,6 +1026,7 @@ function createInitialState(): AdminState {
       location: 'Cebu, Philippines',
       availability: 'Open to opportunities · Entry-level / Fresh Graduate',
       photoUrl: '/art/portrait-placeholder.svg',
+      photoMediaId: '',
       githubUrl: 'https://github.com/your-username',
       linkedinUrl: 'https://www.linkedin.com/in/your-profile/',
       otherLinks: [],
@@ -1082,53 +1084,60 @@ type AdminContextValue = {
   state: AdminState
   dbStatus: DbSyncStatus
   syncFromDatabase: () => Promise<void>
-  createProject: (project: Omit<AdminProject, 'id' | 'updatedAt'>) => AdminProject
+  createProject: (
+    project: Omit<AdminProject, 'id' | 'updatedAt'>,
+  ) => Promise<AdminProject>
   updateProject: (
     id: string,
     updates: Partial<Omit<AdminProject, 'id'>>,
-  ) => void
-  deleteProject: (id: string) => void
+  ) => Promise<void>
+  deleteProject: (id: string) => Promise<void>
   createExperience: (
     exp: Omit<AdminExperience, 'id' | 'updatedAt'>,
-  ) => AdminExperience
+  ) => Promise<AdminExperience>
   updateExperience: (
     id: string,
     updates: Partial<Omit<AdminExperience, 'id'>>,
-  ) => void
-  deleteExperience: (id: string) => void
+  ) => Promise<void>
+  deleteExperience: (id: string) => Promise<void>
   createEducation: (
     edu: Omit<AdminEducation, 'id' | 'updatedAt'>,
-  ) => AdminEducation
+  ) => Promise<AdminEducation>
   updateEducation: (
     id: string,
     updates: Partial<Omit<AdminEducation, 'id'>>,
-  ) => void
-  deleteEducation: (id: string) => void
-  createSkill: (skill: Omit<AdminSkill, 'id' | 'updatedAt'>) => AdminSkill
+  ) => Promise<void>
+  deleteEducation: (id: string) => Promise<void>
+  createSkill: (
+    skill: Omit<AdminSkill, 'id' | 'updatedAt'>,
+  ) => Promise<AdminSkill>
   updateSkill: (
     id: string,
     updates: Partial<Omit<AdminSkill, 'id'>>,
-  ) => void
-  deleteSkill: (id: string) => void
-  createLab: (lab: Omit<AdminLab, 'id' | 'updatedAt'>) => AdminLab
-  updateLab: (id: string, updates: Partial<Omit<AdminLab, 'id'>>) => void
-  deleteLab: (id: string) => void
+  ) => Promise<void>
+  deleteSkill: (id: string) => Promise<void>
+  createLab: (lab: Omit<AdminLab, 'id' | 'updatedAt'>) => Promise<AdminLab>
+  updateLab: (
+    id: string,
+    updates: Partial<Omit<AdminLab, 'id'>>,
+  ) => Promise<void>
+  deleteLab: (id: string) => Promise<void>
   createArticle: (
     article: Omit<AdminArticle, 'id' | 'updatedAt'>,
-  ) => AdminArticle
+  ) => Promise<AdminArticle>
   updateArticle: (
     id: string,
     updates: Partial<Omit<AdminArticle, 'id'>>,
-  ) => void
-  deleteArticle: (id: string) => void
+  ) => Promise<void>
+  deleteArticle: (id: string) => Promise<void>
   createCertificate: (
     cert: Omit<AdminCertificate, 'id' | 'createdAt' | 'updatedAt'>,
-  ) => AdminCertificate
+  ) => Promise<AdminCertificate>
   updateCertificate: (
     id: string,
     updates: Partial<Omit<AdminCertificate, 'id'>>,
-  ) => void
-  deleteCertificate: (id: string) => void
+  ) => Promise<void>
+  deleteCertificate: (id: string) => Promise<void>
   createMediaAsset: (
     asset: Omit<AdminMediaAsset, 'id' | 'uploadedAt'>,
     file: File,
@@ -1141,8 +1150,8 @@ type AdminContextValue = {
   updateMediaAsset: (
     id: string,
     updates: Partial<Omit<AdminMediaAsset, 'id'>>,
-  ) => void
-  deleteMediaAsset: (id: string) => void
+  ) => Promise<void>
+  deleteMediaAsset: (id: string) => Promise<void>
   createItem: (
     collection: CollectionKey,
     item: Omit<CmsItem, 'id' | 'updatedAt'>,
@@ -1153,13 +1162,13 @@ type AdminContextValue = {
     updates: Partial<Omit<CmsItem, 'id'>>,
   ) => void
   deleteItem: (collection: CollectionKey, id: string) => void
-  toggleMessageRead: (id: string) => void
-  markMessageRead: (id: string, read: boolean) => void
-  toggleMessageArchive: (id: string) => void
-  toggleMessageSpam: (id: string) => void
-  deleteMessage: (id: string) => void
-  updateProfile: (profile: AdminProfile) => void
-  updateSettings: (settings: SiteSettings) => void
+  toggleMessageRead: (id: string) => Promise<void>
+  markMessageRead: (id: string, read: boolean) => Promise<void>
+  toggleMessageArchive: (id: string) => Promise<void>
+  toggleMessageSpam: (id: string) => Promise<void>
+  deleteMessage: (id: string) => Promise<void>
+  updateProfile: (profile: AdminProfile) => Promise<void>
+  updateSettings: (settings: SiteSettings) => Promise<void>
   resetDemoData: () => void
 }
 
@@ -1299,12 +1308,19 @@ export function AdminStoreProvider({ children }: PropsWithChildren) {
     ].slice(0, 12)
   }
 
-  function createProject(
+  async function createProject(
     project: Omit<AdminProject, 'id' | 'updatedAt'>,
-  ): AdminProject {
+  ): Promise<AdminProject> {
+    const res = await apiRequest<{ id: string }>('/api/projects', {
+      method: 'POST',
+      body: JSON.stringify(project),
+      timeoutMs: 15000,
+    })
+    if (!res.ok) throw new Error(res.error)
+
     const newProject: AdminProject = {
       ...project,
-      id: project.slug || `project-${Date.now()}`,
+      id: res.data?.id || project.slug || `project-${Date.now()}`,
       updatedAt: todayStamp(),
     }
     setState((prev) => {
@@ -1325,37 +1341,20 @@ export function AdminStoreProvider({ children }: PropsWithChildren) {
         ),
       }
     })
-    void apiRequest<{ id: string }>('/api/projects', {
-      method: 'POST',
-      body: JSON.stringify(project),
-    }).then((res) => {
-      if (res.ok && res.data.id !== newProject.id) {
-        setState((prev) => {
-          const nextProjects = prev.projects.map((p) =>
-            p.id === newProject.id ? { ...p, id: res.data.id } : p,
-          )
-          return {
-            ...prev,
-            projects: nextProjects,
-            collections: {
-              ...prev.collections,
-              projects: nextProjects.map(toProjectCmsItem),
-            },
-          }
-        })
-      }
-    })
     return newProject
   }
 
-  function updateProject(
+  async function updateProject(
     id: string,
     updates: Partial<Omit<AdminProject, 'id'>>,
-  ) {
-    void apiRequest(`/api/projects/${id}`, {
+  ): Promise<void> {
+    const res = await apiRequest(`/api/projects/${encodeURIComponent(id)}`, {
       method: 'PATCH',
       body: JSON.stringify(updates),
+      timeoutMs: 15000,
     })
+    if (!res.ok) throw new Error(res.error)
+
     setState((prev) => {
       let targetTitle = id
       let actionLabel = 'Updated project'
@@ -1387,8 +1386,13 @@ export function AdminStoreProvider({ children }: PropsWithChildren) {
     })
   }
 
-  function deleteProject(id: string) {
-    void apiRequest(`/api/projects/${id}`, { method: 'DELETE' })
+  async function deleteProject(id: string): Promise<void> {
+    const res = await apiRequest(`/api/projects/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      timeoutMs: 15000,
+    })
+    if (!res.ok) throw new Error(res.error)
+
     setState((prev) => {
       const removed = prev.projects.find((entry) => entry.id === id)
       const nextProjects = prev.projects.filter((entry) => entry.id !== id)
@@ -1404,12 +1408,19 @@ export function AdminStoreProvider({ children }: PropsWithChildren) {
     })
   }
 
-  function createExperience(
+  async function createExperience(
     exp: Omit<AdminExperience, 'id' | 'updatedAt'>,
-  ): AdminExperience {
+  ): Promise<AdminExperience> {
+    const res = await apiRequest<{ id: string }>('/api/experiences', {
+      method: 'POST',
+      body: JSON.stringify(exp),
+      timeoutMs: 15000,
+    })
+    if (!res.ok) throw new Error(res.error)
+
     const newExp: AdminExperience = {
       ...exp,
-      id: `exp-${Date.now()}`,
+      id: res.data?.id || `exp-${Date.now()}`,
       updatedAt: todayStamp(),
     }
     setState((prev) => {
@@ -1430,37 +1441,20 @@ export function AdminStoreProvider({ children }: PropsWithChildren) {
         ),
       }
     })
-    void apiRequest<{ id: string }>('/api/experiences', {
-      method: 'POST',
-      body: JSON.stringify(exp),
-    }).then((res) => {
-      if (res.ok && res.data.id !== newExp.id) {
-        setState((prev) => {
-          const nextExps = prev.experiences.map((e) =>
-            e.id === newExp.id ? { ...e, id: res.data.id } : e,
-          )
-          return {
-            ...prev,
-            experiences: nextExps,
-            collections: {
-              ...prev.collections,
-              experience: nextExps.map(toExperienceCmsItem),
-            },
-          }
-        })
-      }
-    })
     return newExp
   }
 
-  function updateExperience(
+  async function updateExperience(
     id: string,
     updates: Partial<Omit<AdminExperience, 'id'>>,
-  ) {
-    void apiRequest(`/api/experiences/${id}`, {
+  ): Promise<void> {
+    const res = await apiRequest(`/api/experiences/${encodeURIComponent(id)}`, {
       method: 'PATCH',
       body: JSON.stringify(updates),
+      timeoutMs: 15000,
     })
+    if (!res.ok) throw new Error(res.error)
+
     setState((prev) => {
       let targetLabel = id
       const nextExps = prev.experiences
@@ -1482,8 +1476,13 @@ export function AdminStoreProvider({ children }: PropsWithChildren) {
     })
   }
 
-  function deleteExperience(id: string) {
-    void apiRequest(`/api/experiences/${id}`, { method: 'DELETE' })
+  async function deleteExperience(id: string): Promise<void> {
+    const res = await apiRequest(`/api/experiences/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      timeoutMs: 15000,
+    })
+    if (!res.ok) throw new Error(res.error)
+
     setState((prev) => {
       const removed = prev.experiences.find((entry) => entry.id === id)
       const nextExps = prev.experiences.filter((entry) => entry.id !== id)
@@ -1503,12 +1502,19 @@ export function AdminStoreProvider({ children }: PropsWithChildren) {
     })
   }
 
-  function createEducation(
+  async function createEducation(
     edu: Omit<AdminEducation, 'id' | 'updatedAt'>,
-  ): AdminEducation {
+  ): Promise<AdminEducation> {
+    const res = await apiRequest<{ id: string }>('/api/education', {
+      method: 'POST',
+      body: JSON.stringify(edu),
+      timeoutMs: 15000,
+    })
+    if (!res.ok) throw new Error(res.error)
+
     const newEdu: AdminEducation = {
       ...edu,
-      id: `edu-${Date.now()}`,
+      id: res.data?.id || `edu-${Date.now()}`,
       updatedAt: todayStamp(),
     }
     setState((prev) => {
@@ -1529,37 +1535,20 @@ export function AdminStoreProvider({ children }: PropsWithChildren) {
         ),
       }
     })
-    void apiRequest<{ id: string }>('/api/education', {
-      method: 'POST',
-      body: JSON.stringify(edu),
-    }).then((res) => {
-      if (res.ok && res.data.id !== newEdu.id) {
-        setState((prev) => {
-          const nextList = prev.education.map((e) =>
-            e.id === newEdu.id ? { ...e, id: res.data.id } : e,
-          )
-          return {
-            ...prev,
-            education: nextList,
-            collections: {
-              ...prev.collections,
-              education: nextList.map(toEducationCmsItem),
-            },
-          }
-        })
-      }
-    })
     return newEdu
   }
 
-  function updateEducation(
+  async function updateEducation(
     id: string,
     updates: Partial<Omit<AdminEducation, 'id'>>,
-  ) {
-    void apiRequest(`/api/education/${id}`, {
+  ): Promise<void> {
+    const res = await apiRequest(`/api/education/${encodeURIComponent(id)}`, {
       method: 'PATCH',
       body: JSON.stringify(updates),
+      timeoutMs: 15000,
     })
+    if (!res.ok) throw new Error(res.error)
+
     setState((prev) => {
       let targetLabel = id
       const nextList = prev.education
@@ -1581,8 +1570,13 @@ export function AdminStoreProvider({ children }: PropsWithChildren) {
     })
   }
 
-  function deleteEducation(id: string) {
-    void apiRequest(`/api/education/${id}`, { method: 'DELETE' })
+  async function deleteEducation(id: string): Promise<void> {
+    const res = await apiRequest(`/api/education/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      timeoutMs: 15000,
+    })
+    if (!res.ok) throw new Error(res.error)
+
     setState((prev) => {
       const removed = prev.education.find((entry) => entry.id === id)
       const nextList = prev.education.filter((entry) => entry.id !== id)
@@ -1602,12 +1596,19 @@ export function AdminStoreProvider({ children }: PropsWithChildren) {
     })
   }
 
-  function createSkill(
+  async function createSkill(
     skill: Omit<AdminSkill, 'id' | 'updatedAt'>,
-  ): AdminSkill {
+  ): Promise<AdminSkill> {
+    const res = await apiRequest<{ id: string }>('/api/skills', {
+      method: 'POST',
+      body: JSON.stringify(skill),
+      timeoutMs: 15000,
+    })
+    if (!res.ok) throw new Error(res.error)
+
     const newSkill: AdminSkill = {
       ...skill,
-      id: `skill-${Date.now()}`,
+      id: res.data?.id || `skill-${Date.now()}`,
       updatedAt: todayStamp(),
     }
     setState((prev) => {
@@ -1624,37 +1625,20 @@ export function AdminStoreProvider({ children }: PropsWithChildren) {
         activity: logActivity(prev, 'Added skill', newSkill.name),
       }
     })
-    void apiRequest<{ id: string }>('/api/skills', {
-      method: 'POST',
-      body: JSON.stringify(skill),
-    }).then((res) => {
-      if (res.ok && res.data.id !== newSkill.id) {
-        setState((prev) => {
-          const nextList = prev.skills.map((s) =>
-            s.id === newSkill.id ? { ...s, id: res.data.id } : s,
-          )
-          return {
-            ...prev,
-            skills: nextList,
-            collections: {
-              ...prev.collections,
-              skills: nextList.map(toSkillCmsItem),
-            },
-          }
-        })
-      }
-    })
     return newSkill
   }
 
-  function updateSkill(
+  async function updateSkill(
     id: string,
     updates: Partial<Omit<AdminSkill, 'id'>>,
-  ) {
-    void apiRequest(`/api/skills/${id}`, {
+  ): Promise<void> {
+    const res = await apiRequest(`/api/skills/${encodeURIComponent(id)}`, {
       method: 'PATCH',
       body: JSON.stringify(updates),
+      timeoutMs: 15000,
     })
+    if (!res.ok) throw new Error(res.error)
+
     setState((prev) => {
       let targetName = id
       const nextList = prev.skills
@@ -1676,8 +1660,13 @@ export function AdminStoreProvider({ children }: PropsWithChildren) {
     })
   }
 
-  function deleteSkill(id: string) {
-    void apiRequest(`/api/skills/${id}`, { method: 'DELETE' })
+  async function deleteSkill(id: string): Promise<void> {
+    const res = await apiRequest(`/api/skills/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      timeoutMs: 15000,
+    })
+    if (!res.ok) throw new Error(res.error)
+
     setState((prev) => {
       const removed = prev.skills.find((entry) => entry.id === id)
       const nextList = prev.skills.filter((entry) => entry.id !== id)
@@ -1693,10 +1682,19 @@ export function AdminStoreProvider({ children }: PropsWithChildren) {
     })
   }
 
-  function createLab(lab: Omit<AdminLab, 'id' | 'updatedAt'>): AdminLab {
+  async function createLab(
+    lab: Omit<AdminLab, 'id' | 'updatedAt'>,
+  ): Promise<AdminLab> {
+    const res = await apiRequest<{ id: string }>('/api/labs', {
+      method: 'POST',
+      body: JSON.stringify(lab),
+      timeoutMs: 15000,
+    })
+    if (!res.ok) throw new Error(res.error)
+
     const newLab: AdminLab = {
       ...lab,
-      id: lab.slug || `lab-${Date.now()}`,
+      id: res.data?.id || lab.slug || `lab-${Date.now()}`,
       updatedAt: todayStamp(),
     }
     setState((prev) => {
@@ -1715,34 +1713,20 @@ export function AdminStoreProvider({ children }: PropsWithChildren) {
         ),
       }
     })
-    void apiRequest<{ id: string }>('/api/labs', {
-      method: 'POST',
-      body: JSON.stringify(lab),
-    }).then((res) => {
-      if (res.ok && res.data.id !== newLab.id) {
-        setState((prev) => {
-          const nextList = prev.labs.map((l) =>
-            l.id === newLab.id ? { ...l, id: res.data.id } : l,
-          )
-          return {
-            ...prev,
-            labs: nextList,
-            collections: {
-              ...prev.collections,
-              labs: nextList.map(toLabCmsItem),
-            },
-          }
-        })
-      }
-    })
     return newLab
   }
 
-  function updateLab(id: string, updates: Partial<Omit<AdminLab, 'id'>>) {
-    void apiRequest(`/api/labs/${id}`, {
+  async function updateLab(
+    id: string,
+    updates: Partial<Omit<AdminLab, 'id'>>,
+  ): Promise<void> {
+    const res = await apiRequest(`/api/labs/${encodeURIComponent(id)}`, {
       method: 'PATCH',
       body: JSON.stringify(updates),
+      timeoutMs: 15000,
     })
+    if (!res.ok) throw new Error(res.error)
+
     setState((prev) => {
       let targetTitle = id
       const nextList = prev.labs.map((entry) => {
@@ -1762,8 +1746,13 @@ export function AdminStoreProvider({ children }: PropsWithChildren) {
     })
   }
 
-  function deleteLab(id: string) {
-    void apiRequest(`/api/labs/${id}`, { method: 'DELETE' })
+  async function deleteLab(id: string): Promise<void> {
+    const res = await apiRequest(`/api/labs/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      timeoutMs: 15000,
+    })
+    if (!res.ok) throw new Error(res.error)
+
     setState((prev) => {
       const removed = prev.labs.find((entry) => entry.id === id)
       const nextList = prev.labs.filter((entry) => entry.id !== id)
@@ -1779,12 +1768,19 @@ export function AdminStoreProvider({ children }: PropsWithChildren) {
     })
   }
 
-  function createArticle(
+  async function createArticle(
     article: Omit<AdminArticle, 'id' | 'updatedAt'>,
-  ): AdminArticle {
+  ): Promise<AdminArticle> {
+    const res = await apiRequest<{ id: string }>('/api/articles', {
+      method: 'POST',
+      body: JSON.stringify(article),
+      timeoutMs: 15000,
+    })
+    if (!res.ok) throw new Error(res.error)
+
     const newArticle: AdminArticle = {
       ...article,
-      id: article.slug || `article-${Date.now()}`,
+      id: res.data?.id || article.slug || `article-${Date.now()}`,
       updatedAt: todayStamp(),
     }
     setState((prev) => {
@@ -1805,37 +1801,20 @@ export function AdminStoreProvider({ children }: PropsWithChildren) {
         ),
       }
     })
-    void apiRequest<{ id: string }>('/api/articles', {
-      method: 'POST',
-      body: JSON.stringify(article),
-    }).then((res) => {
-      if (res.ok && res.data.id !== newArticle.id) {
-        setState((prev) => {
-          const nextList = prev.articles.map((a) =>
-            a.id === newArticle.id ? { ...a, id: res.data.id } : a,
-          )
-          return {
-            ...prev,
-            articles: nextList,
-            collections: {
-              ...prev.collections,
-              blog: nextList.map(toArticleCmsItem),
-            },
-          }
-        })
-      }
-    })
     return newArticle
   }
 
-  function updateArticle(
+  async function updateArticle(
     id: string,
     updates: Partial<Omit<AdminArticle, 'id'>>,
-  ) {
-    void apiRequest(`/api/articles/${id}`, {
+  ): Promise<void> {
+    const res = await apiRequest(`/api/articles/${encodeURIComponent(id)}`, {
       method: 'PATCH',
       body: JSON.stringify(updates),
+      timeoutMs: 15000,
     })
+    if (!res.ok) throw new Error(res.error)
+
     setState((prev) => {
       let targetTitle = id
       const nextList = prev.articles.map((entry) => {
@@ -1855,8 +1834,13 @@ export function AdminStoreProvider({ children }: PropsWithChildren) {
     })
   }
 
-  function deleteArticle(id: string) {
-    void apiRequest(`/api/articles/${id}`, { method: 'DELETE' })
+  async function deleteArticle(id: string): Promise<void> {
+    const res = await apiRequest(`/api/articles/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      timeoutMs: 15000,
+    })
+    if (!res.ok) throw new Error(res.error)
+
     setState((prev) => {
       const removed = prev.articles.find((entry) => entry.id === id)
       const nextList = prev.articles.filter((entry) => entry.id !== id)
@@ -1975,14 +1959,17 @@ export function AdminStoreProvider({ children }: PropsWithChildren) {
     })
   }
 
-  function updateMediaAsset(
+  async function updateMediaAsset(
     id: string,
     updates: Partial<Omit<AdminMediaAsset, 'id'>>,
-  ) {
-    void apiRequest(`/api/media/${id}`, {
+  ): Promise<void> {
+    const res = await apiRequest(`/api/media/${encodeURIComponent(id)}`, {
       method: 'PATCH',
       body: JSON.stringify(updates),
+      timeoutMs: 15000,
     })
+    if (!res.ok) throw new Error(res.error)
+
     setState((prev) => {
       let targetName = id
       const nextList = prev.media.map((entry) => {
@@ -2002,8 +1989,13 @@ export function AdminStoreProvider({ children }: PropsWithChildren) {
     })
   }
 
-  function deleteMediaAsset(id: string) {
-    void apiRequest(`/api/media/${id}`, { method: 'DELETE' })
+  async function deleteMediaAsset(id: string): Promise<void> {
+    const res = await apiRequest(`/api/media/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      timeoutMs: 15000,
+    })
+    if (!res.ok) throw new Error(res.error)
+
     setState((prev) => {
       const removed = prev.media.find((entry) => entry.id === id)
       const nextList = prev.media.filter((entry) => entry.id !== id)
@@ -2081,108 +2073,113 @@ export function AdminStoreProvider({ children }: PropsWithChildren) {
     })
   }
 
-  function toggleMessageRead(id: string) {
-    setState((prev) => {
-      const target = prev.messages.find((m) => m.id === id)
-      if (target) {
-        void apiRequest(`/api/messages/${id}`, {
-          method: 'PATCH',
-          body: JSON.stringify({
-            read: !target.read,
-            archived: target.archived,
-            spam: target.spam,
-          }),
-        })
-      }
-      return {
-        ...prev,
-        messages: prev.messages.map((msg) =>
-          msg.id === id ? { ...msg, read: !msg.read } : msg,
-        ),
-      }
+  async function toggleMessageRead(id: string): Promise<void> {
+    const target = state.messages.find((m) => m.id === id)
+    if (!target) return
+    const res = await apiRequest(`/api/messages/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify({
+        read: !target.read,
+        archived: target.archived,
+        spam: target.spam,
+      }),
+      timeoutMs: 15000,
     })
+    if (!res.ok) throw new Error(res.error)
+
+    setState((prev) => ({
+      ...prev,
+      messages: prev.messages.map((msg) =>
+        msg.id === id ? { ...msg, read: !msg.read } : msg,
+      ),
+    }))
   }
 
-  function markMessageRead(id: string, read: boolean) {
-    setState((prev) => {
-      const target = prev.messages.find((m) => m.id === id)
-      if (target) {
-        void apiRequest(`/api/messages/${id}`, {
-          method: 'PATCH',
-          body: JSON.stringify({
-            read,
-            archived: target.archived,
-            spam: target.spam,
-          }),
-        })
-      }
-      return {
-        ...prev,
-        messages: prev.messages.map((msg) =>
-          msg.id === id ? { ...msg, read } : msg,
-        ),
-      }
+  async function markMessageRead(id: string, read: boolean): Promise<void> {
+    const target = state.messages.find((m) => m.id === id)
+    if (!target) return
+    const res = await apiRequest(`/api/messages/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify({
+        read,
+        archived: target.archived,
+        spam: target.spam,
+      }),
+      timeoutMs: 15000,
     })
+    if (!res.ok) throw new Error(res.error)
+
+    setState((prev) => ({
+      ...prev,
+      messages: prev.messages.map((msg) =>
+        msg.id === id ? { ...msg, read } : msg,
+      ),
+    }))
   }
 
-  function toggleMessageArchive(id: string) {
-    setState((prev) => {
-      const target = prev.messages.find((m) => m.id === id)
-      if (target) {
-        void apiRequest(`/api/messages/${id}`, {
-          method: 'PATCH',
-          body: JSON.stringify({
-            read: target.read,
-            archived: !target.archived,
-            spam: false,
-          }),
-        })
-      }
-      return {
-        ...prev,
-        messages: prev.messages.map((msg) =>
-          msg.id === id
-            ? { ...msg, archived: !msg.archived, spam: false }
-            : msg,
-        ),
-        activity: logActivity(
-          prev,
-          target?.archived ? 'Restored message' : 'Archived message',
-          target?.subject ?? id,
-        ),
-      }
+  async function toggleMessageArchive(id: string): Promise<void> {
+    const target = state.messages.find((m) => m.id === id)
+    if (!target) return
+    const res = await apiRequest(`/api/messages/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify({
+        read: target.read,
+        archived: !target.archived,
+        spam: false,
+      }),
+      timeoutMs: 15000,
     })
+    if (!res.ok) throw new Error(res.error)
+
+    setState((prev) => ({
+      ...prev,
+      messages: prev.messages.map((msg) =>
+        msg.id === id
+          ? { ...msg, archived: !msg.archived, spam: false }
+          : msg,
+      ),
+      activity: logActivity(
+        prev,
+        target.archived ? 'Restored message' : 'Archived message',
+        target.subject ?? id,
+      ),
+    }))
   }
 
-  function toggleMessageSpam(id: string) {
-    setState((prev) => {
-      const target = prev.messages.find((m) => m.id === id)
-      if (target) {
-        void apiRequest(`/api/messages/${id}`, {
-          method: 'PATCH',
-          body: JSON.stringify({
-            read: target.read,
-            archived: false,
-            spam: !target.spam,
-          }),
-        })
-      }
-      return {
-        ...prev,
-        messages: prev.messages.map((msg) =>
-          msg.id === id ? { ...msg, spam: !msg.spam, archived: false } : msg,
-        ),
-        activity: logActivity(
-          prev,
-          target?.spam ? 'Marked not spam' : 'Marked as spam',
-          target?.subject ?? id,
-        ),
-      }
+  async function toggleMessageSpam(id: string): Promise<void> {
+    const target = state.messages.find((m) => m.id === id)
+    if (!target) return
+    const res = await apiRequest(`/api/messages/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify({
+        read: target.read,
+        archived: false,
+        spam: !target.spam,
+      }),
+      timeoutMs: 15000,
     })
+    if (!res.ok) throw new Error(res.error)
+
+    setState((prev) => ({
+      ...prev,
+      messages: prev.messages.map((msg) =>
+        msg.id === id ? { ...msg, spam: !msg.spam, archived: false } : msg,
+      ),
+      activity: logActivity(
+        prev,
+        target.spam ? 'Marked not spam' : 'Marked as spam',
+        target.subject ?? id,
+      ),
+    }))
   }
 
-  function deleteMessage(id: string) {
-    void apiRequest(`/api/messages/${id}`, { method: 'DELETE' })
+  async function deleteMessage(id: string): Promise<void> {
+    const res = await apiRequest(`/api/messages/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      timeoutMs: 15000,
+    })
+    if (!res.ok) throw new Error(res.error)
+
     setState((prev) => {
       const removed = prev.messages.find((msg) => msg.id === id)
       return {
@@ -2193,11 +2190,14 @@ export function AdminStoreProvider({ children }: PropsWithChildren) {
     })
   }
 
-  function updateProfile(profile: AdminProfile) {
-    void apiRequest('/api/profile', {
+  async function updateProfile(profile: AdminProfile) {
+    const result = await apiRequest('/api/profile', {
       method: 'PUT',
       body: JSON.stringify(profile),
+      timeoutMs: 15000,
     })
+    if (!result.ok) throw new Error(result.error)
+
     setState((prev) => ({
       ...prev,
       profile,
@@ -2205,11 +2205,14 @@ export function AdminStoreProvider({ children }: PropsWithChildren) {
     }))
   }
 
-  function updateSettings(settings: SiteSettings) {
-    void apiRequest('/api/settings', {
+  async function updateSettings(settings: SiteSettings): Promise<void> {
+    const res = await apiRequest('/api/settings', {
       method: 'PUT',
       body: JSON.stringify(settings),
+      timeoutMs: 15000,
     })
+    if (!res.ok) throw new Error(res.error)
+
     setState((prev) => ({
       ...prev,
       settings,
@@ -2217,57 +2220,47 @@ export function AdminStoreProvider({ children }: PropsWithChildren) {
     }))
   }
 
-  function createCertificate(
+  async function createCertificate(
     cert: Omit<AdminCertificate, 'id' | 'createdAt' | 'updatedAt'>,
-  ): AdminCertificate {
+  ): Promise<AdminCertificate> {
+    const res = await apiRequest<{
+      id: string
+      createdAt: string
+      updatedAt: string
+    }>('/api/certificates', {
+      method: 'POST',
+      body: JSON.stringify(cert),
+      timeoutMs: 15000,
+    })
+    if (!res.ok) throw new Error(res.error)
+
     const today = new Date().toISOString().slice(0, 10)
-    const tempId = `cert-${Date.now()}`
     const created: AdminCertificate = {
       ...cert,
-      id: tempId,
-      createdAt: today,
-      updatedAt: today,
+      id: res.data?.id || `cert-${Date.now()}`,
+      createdAt: res.data?.createdAt || today,
+      updatedAt: res.data?.updatedAt || today,
     }
     setState((prev) => ({
       ...prev,
       certificates: [created, ...prev.certificates],
       activity: logActivity(prev, 'Added certificate', created.title),
     }))
-    void apiRequest<{ id: string; createdAt: string; updatedAt: string }>(
-      '/api/certificates',
-      {
-        method: 'POST',
-        body: JSON.stringify(cert),
-      },
-    ).then((res) => {
-      if (res.ok && res.data?.id) {
-        setState((prev) => ({
-          ...prev,
-          certificates: prev.certificates.map((c) =>
-            c.id === tempId
-              ? {
-                  ...c,
-                  id: res.data.id,
-                  createdAt: res.data.createdAt || c.createdAt,
-                  updatedAt: res.data.updatedAt || c.updatedAt,
-                }
-              : c,
-          ),
-        }))
-      }
-    })
     return created
   }
 
-  function updateCertificate(
+  async function updateCertificate(
     id: string,
     updates: Partial<Omit<AdminCertificate, 'id'>>,
-  ) {
-    const today = new Date().toISOString().slice(0, 10)
-    void apiRequest(`/api/certificates/${encodeURIComponent(id)}`, {
+  ): Promise<void> {
+    const res = await apiRequest(`/api/certificates/${encodeURIComponent(id)}`, {
       method: 'PATCH',
       body: JSON.stringify(updates),
+      timeoutMs: 15000,
     })
+    if (!res.ok) throw new Error(res.error)
+
+    const today = new Date().toISOString().slice(0, 10)
     setState((prev) => {
       const target = prev.certificates.find((c) => c.id === id)
       return {
@@ -2284,10 +2277,13 @@ export function AdminStoreProvider({ children }: PropsWithChildren) {
     })
   }
 
-  function deleteCertificate(id: string) {
-    void apiRequest(`/api/certificates/${encodeURIComponent(id)}`, {
+  async function deleteCertificate(id: string): Promise<void> {
+    const res = await apiRequest(`/api/certificates/${encodeURIComponent(id)}`, {
       method: 'DELETE',
+      timeoutMs: 15000,
     })
+    if (!res.ok) throw new Error(res.error)
+
     setState((prev) => {
       const target = prev.certificates.find((c) => c.id === id)
       return {

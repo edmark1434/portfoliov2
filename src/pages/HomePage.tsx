@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import CertificateDetailModal from '@/components/certificates/certificate-detail-modal'
 import HeroIntroduction from '@/components/home/hero-introduction'
-import LandingSidebar from '@/components/home/landing-sidebar'
 import TechLogoLoop from '@/components/home/tech-logo-loop'
 import SocialLinks from '@/components/layout/social-links'
 import {
@@ -54,8 +53,6 @@ export default function HomePage() {
 
   return (
     <main className="home-page">
-      <LandingSidebar />
-
       <HeroIntroduction />
 
       <TechLogoLoop />

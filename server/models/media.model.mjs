@@ -1,6 +1,20 @@
 import { pool } from '../config/db.mjs'
 import { formatDateYmd } from '../utils/mappers.mjs'
 
+export async function getProfilePhoto(id) {
+  const result = await pool.query(
+    `SELECT m.storage_key, m.mime_type
+     FROM profile p
+     JOIN media_assets m ON m.id = p.profile_media_id
+     WHERE p.profile_media_id = $1
+       AND m.folder = 'profile'
+       AND m.mime_type LIKE 'image/%'
+     LIMIT 1`,
+    [id],
+  )
+  return result.rows[0] || null
+}
+
 export async function createMediaAsset(b) {
   const result = await pool.query(
     `INSERT INTO media_assets (file_name, storage_key, file_url, mime_type, file_size, folder)

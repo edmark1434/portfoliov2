@@ -12,9 +12,11 @@ import GlowCursor from '@/components/GlowCursor'
 import AdminLayout from '@/components/admin/admin-layout'
 import SiteFooter from '@/components/layout/site-footer'
 import SiteHeader from '@/components/layout/site-header'
+import PortfolioLoadingGate from '@/components/layout/portfolio-loading-screen'
 import { PageTransition } from '@/components/ui/motion-primitives'
 import SmoothScrollManager from '@/components/ui/smooth-scroll'
 import { AdminStoreProvider } from '@/context/admin-store'
+import { AdminToastProvider } from '@/context/admin-toast'
 import {
   PortfolioDataProvider,
   usePortfolioData,
@@ -238,43 +240,45 @@ function AppRoutes() {
   if (isAdminRoute) {
     return (
       <AdminStoreProvider>
-        <AdminRouteEffects />
-        <AdminLayout>
-          <Routes>
-            <Route element={<Navigate replace to="/admin/dashboard" />} path="/admin" />
-            <Route element={<AdminDashboardPage />} path="/admin/dashboard" />
-            <Route element={<AdminSectionPage section="overview" />} path="/admin/overview" />
-            <Route element={<AdminProjectsPage />} path="/admin/projects" />
-            <Route element={<AdminProjectEditorPage />} path="/admin/projects/new" />
-            <Route element={<AdminProjectEditorPage />} path="/admin/projects/:id/edit" />
-            <Route element={<AdminExperiencePage />} path="/admin/experience" />
-            <Route element={<AdminExperienceEditorPage />} path="/admin/experience/new" />
-            <Route element={<AdminExperienceEditorPage />} path="/admin/experience/:id/edit" />
-            <Route element={<AdminEducationPage />} path="/admin/education" />
-            <Route element={<AdminEducationEditorPage />} path="/admin/education/new" />
-            <Route element={<AdminEducationEditorPage />} path="/admin/education/:id/edit" />
-            <Route element={<AdminSkillsPage />} path="/admin/skills" />
-            <Route element={<AdminSkillEditorPage />} path="/admin/skills/new" />
-            <Route element={<AdminSkillEditorPage />} path="/admin/skills/:id/edit" />
-            <Route element={<AdminLabsPage />} path="/admin/labs" />
-            <Route element={<AdminLabEditorPage />} path="/admin/labs/new" />
-            <Route element={<AdminLabEditorPage />} path="/admin/labs/:id/edit" />
-            <Route element={<AdminBlogPage />} path="/admin/blog" />
-            <Route element={<AdminBlogEditorPage />} path="/admin/blog/new" />
-            <Route element={<AdminBlogEditorPage />} path="/admin/blog/:id/edit" />
-            <Route element={<AdminCertificatesPage />} path="/admin/certificates" />
-            <Route element={<AdminCertificateEditorPage />} path="/admin/certificates/new" />
-            <Route element={<AdminCertificateEditorPage />} path="/admin/certificates/:id/edit" />
-            <Route element={<AdminAboutPage />} path="/admin/about" />
-            <Route element={<AdminLogoLoopPage />} path="/admin/tech-logos" />
-            <Route element={<AdminMediaPage />} path="/admin/media" />
-            <Route element={<AdminMessagesPage />} path="/admin/messages" />
-            <Route element={<AdminProfilePage />} path="/admin/profile" />
-            <Route element={<AdminSettingsPage />} path="/admin/settings" />
-            <Route element={<AdminSecurityPage />} path="/admin/security" />
-            <Route element={<Navigate replace to="/admin/dashboard" />} path="/admin/*" />
-          </Routes>
-        </AdminLayout>
+        <AdminToastProvider>
+          <AdminRouteEffects />
+          <AdminLayout>
+            <Routes>
+              <Route element={<Navigate replace to="/admin/dashboard" />} path="/admin" />
+              <Route element={<AdminDashboardPage />} path="/admin/dashboard" />
+              <Route element={<AdminSectionPage section="overview" />} path="/admin/overview" />
+              <Route element={<AdminProjectsPage />} path="/admin/projects" />
+              <Route element={<AdminProjectEditorPage />} path="/admin/projects/new" />
+              <Route element={<AdminProjectEditorPage />} path="/admin/projects/:id/edit" />
+              <Route element={<AdminExperiencePage />} path="/admin/experience" />
+              <Route element={<AdminExperienceEditorPage />} path="/admin/experience/new" />
+              <Route element={<AdminExperienceEditorPage />} path="/admin/experience/:id/edit" />
+              <Route element={<AdminEducationPage />} path="/admin/education" />
+              <Route element={<AdminEducationEditorPage />} path="/admin/education/new" />
+              <Route element={<AdminEducationEditorPage />} path="/admin/education/:id/edit" />
+              <Route element={<AdminSkillsPage />} path="/admin/skills" />
+              <Route element={<AdminSkillEditorPage />} path="/admin/skills/new" />
+              <Route element={<AdminSkillEditorPage />} path="/admin/skills/:id/edit" />
+              <Route element={<AdminLabsPage />} path="/admin/labs" />
+              <Route element={<AdminLabEditorPage />} path="/admin/labs/new" />
+              <Route element={<AdminLabEditorPage />} path="/admin/labs/:id/edit" />
+              <Route element={<AdminBlogPage />} path="/admin/blog" />
+              <Route element={<AdminBlogEditorPage />} path="/admin/blog/new" />
+              <Route element={<AdminBlogEditorPage />} path="/admin/blog/:id/edit" />
+              <Route element={<AdminCertificatesPage />} path="/admin/certificates" />
+              <Route element={<AdminCertificateEditorPage />} path="/admin/certificates/new" />
+              <Route element={<AdminCertificateEditorPage />} path="/admin/certificates/:id/edit" />
+              <Route element={<AdminAboutPage />} path="/admin/about" />
+              <Route element={<AdminLogoLoopPage />} path="/admin/tech-logos" />
+              <Route element={<AdminMediaPage />} path="/admin/media" />
+              <Route element={<AdminMessagesPage />} path="/admin/messages" />
+              <Route element={<AdminProfilePage />} path="/admin/profile" />
+              <Route element={<AdminSettingsPage />} path="/admin/settings" />
+              <Route element={<AdminSecurityPage />} path="/admin/security" />
+              <Route element={<Navigate replace to="/admin/dashboard" />} path="/admin/*" />
+            </Routes>
+          </AdminLayout>
+        </AdminToastProvider>
       </AdminStoreProvider>
     )
   }
@@ -301,32 +305,34 @@ function AppRoutes() {
         theme={isDark ? 'dark' : 'light'}
         trailWidth={3}
       />
-      <a className="skip-link" href="#main-content">
-        Skip to content
-      </a>
-      <SiteHeader />
-      <div className="site-content" id="main-content" tabIndex={-1}>
-        <PageTransition routeKey={pathname}>
-          <Routes>
-            <Route element={<HomePage />} path="/" />
-            <Route element={<AboutPage />} path="/about" />
-            <Route element={<WorkPage />} path="/projects" />
-            <Route element={<ProjectDetailPage />} path="/projects/:slug" />
-            <Route element={<SkillsPage />} path="/skills" />
-            <Route element={<ExperiencePage />} path="/experience" />
-            <Route element={<CertificatesPage />} path="/certificates" />
-            <Route element={<LabsPage />} path="/labs" />
-            <Route element={<LabDetailPage />} path="/labs/:slug" />
-            <Route element={<BlogPage />} path="/blog" />
-            <Route element={<BlogDetailPage />} path="/blog/:slug" />
-            <Route element={<WorkPage />} path="/work" />
-            <Route element={<ExplorePage />} path="/explore" />
-            <Route element={<ContactPage />} path="/contact" />
-            <Route element={<NotFoundPage />} path="*" />
-          </Routes>
-        </PageTransition>
-      </div>
-      <SiteFooter />
+      <PortfolioLoadingGate>
+        <a className="skip-link" href="#main-content">
+          Skip to content
+        </a>
+        <SiteHeader />
+        <div className="site-content" id="main-content" tabIndex={-1}>
+          <PageTransition routeKey={pathname}>
+            <Routes>
+              <Route element={<HomePage />} path="/" />
+              <Route element={<AboutPage />} path="/about" />
+              <Route element={<WorkPage />} path="/projects" />
+              <Route element={<ProjectDetailPage />} path="/projects/:slug" />
+              <Route element={<SkillsPage />} path="/skills" />
+              <Route element={<ExperiencePage />} path="/experience" />
+              <Route element={<CertificatesPage />} path="/certificates" />
+              <Route element={<LabsPage />} path="/labs" />
+              <Route element={<LabDetailPage />} path="/labs/:slug" />
+              <Route element={<BlogPage />} path="/blog" />
+              <Route element={<BlogDetailPage />} path="/blog/:slug" />
+              <Route element={<WorkPage />} path="/work" />
+              <Route element={<ExplorePage />} path="/explore" />
+              <Route element={<ContactPage />} path="/contact" />
+              <Route element={<NotFoundPage />} path="*" />
+            </Routes>
+          </PageTransition>
+        </div>
+        <SiteFooter />
+      </PortfolioLoadingGate>
     </PortfolioDataProvider>
   )
 }

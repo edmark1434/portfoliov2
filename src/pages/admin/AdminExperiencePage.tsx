@@ -2,6 +2,8 @@
 
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import AdminModal from '@/components/admin/admin-modal'
+import AdminSubmitButton from '@/components/admin/admin-submit-button'
 import {
   formatExperiencePeriod,
   useAdminStore,
@@ -9,6 +11,8 @@ import {
   type ContentStatus,
   type EmploymentType,
 } from '@/context/admin-store'
+import { useAdminToast } from '@/context/admin-toast'
+import AdminExperienceEditorPage from '@/pages/admin/AdminExperienceEditorPage'
 
 const employmentTypes: ('All' | EmploymentType)[] = [
   'All',
@@ -27,10 +31,18 @@ const statuses: ('All' | ContentStatus)[] = [
 
 export default function AdminExperiencePage() {
   const { state, updateExperience, deleteExperience } = useAdminStore()
+  const toast = useAdminToast()
   const [query, setQuery] = useState('')
   const [typeFilter, setTypeFilter] = useState<'All' | EmploymentType>('All')
   const [statusFilter, setStatusFilter] = useState<'All' | ContentStatus>('All')
   const [pendingDelete, setPendingDelete] = useState<AdminExperience | null>(null)
+  const [deleting, setDeleting] = useState(false)
+  const [busyId, setBusyId] = useState<string | null>(null)
+  const [modalState, setModalState] = useState<{
+    open: boolean
+    recordId: string | null
+  }>({ open: false, recordId: null })
+  const [modalSubmitting, setModalSubmitting] = useState(false)
 
   const normalizedQuery = query.trim().toLowerCase()
 
@@ -49,17 +61,48 @@ export default function AdminExperiencePage() {
     })
     .sort((a, b) => a.displayOrder - b.displayOrder)
 
-  function handleTogglePublish(entry: AdminExperience) {
-    updateExperience(entry.id, {
-      status: entry.status === 'Published' ? 'Draft' : 'Published',
-    })
+  async function handleTogglePublish(entry: AdminExperience) {
+    if (busyId) return
+    const nextStatus: ContentStatus =
+      entry.status === 'Published' ? 'Draft' : 'Published'
+    setBusyId(entry.id)
+    try {
+      await updateExperience(entry.id, { status: nextStatus })
+      toast.success(
+        nextStatus === 'Published' ? 'Experience published' : 'Experience unpublished',
+        `“${entry.position}” is now ${nextStatus}.`,
+      )
+    } catch (err) {
+      toast.error(
+        'Status update failed',
+        err instanceof Error ? err.message : 'Please try again.',
+      )
+    } finally {
+      setBusyId(null)
+    }
   }
 
-  function confirmDelete() {
-    if (!pendingDelete) return
-    deleteExperience(pendingDelete.id)
-    setPendingDelete(null)
+  async function confirmDelete() {
+    if (!pendingDelete || deleting) return
+    const target = pendingDelete
+    setDeleting(true)
+    try {
+      await deleteExperience(target.id)
+      setPendingDelete(null)
+      toast.success('Experience deleted', `“${target.position}” was removed.`)
+    } catch (err) {
+      toast.error(
+        'Delete failed',
+        err instanceof Error ? err.message : 'Could not delete experience.',
+      )
+    } finally {
+      setDeleting(false)
+    }
   }
+
+  const editingEntry = modalState.recordId
+    ? state.experiences.find((e) => e.id === modalState.recordId)
+    : null
 
   return (
     <div className="admin-stack">
@@ -75,9 +118,13 @@ export default function AdminExperiencePage() {
           <Link className="admin-btn admin-btn--outline" to="/experience">
             Public Experience ↗
           </Link>
-          <Link className="admin-btn" to="/admin/experience/new">
+          <button
+            className="admin-btn"
+            onClick={() => setModalState({ open: true, recordId: null })}
+            type="button"
+          >
             + Add Experience
-          </Link>
+          </button>
         </div>
       </div>
 
@@ -94,15 +141,16 @@ export default function AdminExperiencePage() {
             <span>This removes the entry from your CMS workspace.</span>
           </div>
           <div className="admin-form-actions">
-            <button
-              className="admin-btn admin-btn--danger"
-              onClick={confirmDelete}
-              type="button"
-            >
-              Confirm Delete
-            </button>
+            <AdminSubmitButton
+              idleLabel="Confirm Delete"
+              isSubmitting={deleting}
+              loadingLabel="Deleting..."
+              onClick={() => void confirmDelete()}
+              variant="danger"
+            />
             <button
               className="admin-btn admin-btn--outline"
+              disabled={deleting}
               onClick={() => setPendingDelete(null)}
               type="button"
             >
@@ -190,12 +238,16 @@ export default function AdminExperiencePage() {
                   <tr key={entry.id}>
                     <td>
                       <div className="admin-project-cell">
-                        <Link
-                          className="admin-project-title"
-                          to={`/admin/experience/${entry.id}/edit`}
+                        <button
+                          className="admin-project-title admin-inline-btn"
+                          onClick={() =>
+                            setModalState({ open: true, recordId: entry.id })
+                          }
+                          style={{ padding: 0, textAlign: 'left' }}
+                          type="button"
                         >
                           {entry.position}
-                        </Link>
+                        </button>
                         <span className="admin-featured-tag">
                           {entry.employmentType}
                         </span>
@@ -217,21 +269,26 @@ export default function AdminExperiencePage() {
                     </td>
                     <td className="admin-td-right">
                       <div className="admin-row-actions">
-                        <Link
-                          className="admin-inline-link"
-                          to={`/admin/experience/${entry.id}/edit`}
-                        >
-                          Edit
-                        </Link>
                         <button
                           className="admin-inline-btn"
-                          onClick={() => handleTogglePublish(entry)}
+                          onClick={() =>
+                            setModalState({ open: true, recordId: entry.id })
+                          }
+                          type="button"
+                        >
+                          Edit
+                        </button>
+                        <button
+                          className="admin-inline-btn"
+                          disabled={busyId === entry.id}
+                          onClick={() => void handleTogglePublish(entry)}
                           type="button"
                         >
                           {entry.status === 'Published' ? 'Unpublish' : 'Publish'}
                         </button>
                         <button
                           className="admin-inline-btn admin-inline-btn--danger"
+                          disabled={busyId === entry.id}
                           onClick={() => setPendingDelete(entry)}
                           type="button"
                         >
@@ -246,6 +303,34 @@ export default function AdminExperiencePage() {
           </table>
         </div>
       </div>
+
+      <AdminModal
+        onClose={() => {
+          setModalState({ open: false, recordId: null })
+          setModalSubmitting(false)
+        }}
+        open={modalState.open}
+        preventClose={modalSubmitting}
+        size="lg"
+        subtitle={
+          editingEntry
+            ? `Editing “${editingEntry.position}” at ${editingEntry.organization}`
+            : 'Add an internship, freelance role, or project engagement.'
+        }
+        title={editingEntry ? 'Edit Experience' : 'Add Experience'}
+      >
+        <AdminExperienceEditorPage
+          key={modalState.recordId ?? 'new-experience'}
+          modalMode
+          onCancel={() => setModalState({ open: false, recordId: null })}
+          onSubmittingChange={setModalSubmitting}
+          onSuccess={() => {
+            setModalState({ open: false, recordId: null })
+            setModalSubmitting(false)
+          }}
+          recordId={modalState.recordId}
+        />
+      </AdminModal>
     </div>
   )
 }

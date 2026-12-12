@@ -1,7 +1,9 @@
 'use client'
 
 import { useState, type ChangeEvent, type FormEvent } from 'react'
+import AdminSubmitButton from '@/components/admin/admin-submit-button'
 import { useAdminStore, type SiteSettings } from '@/context/admin-store'
+import { useAdminToast } from '@/context/admin-toast'
 
 type SettingsTab = 'General' | 'Appearance' | 'SEO' | 'Homepage' | 'Social Links'
 
@@ -25,9 +27,12 @@ const timezones = [
 
 export default function AdminSettingsPage() {
   const { state, updateSettings, resetDemoData } = useAdminStore()
+  const toast = useAdminToast()
   const [activeTab, setActiveTab] = useState<SettingsTab>('General')
   const [form, setForm] = useState<SiteSettings>(state.settings)
   const [saved, setSaved] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [saveError, setSaveError] = useState('')
 
   function updateField<K extends keyof SiteSettings>(
     key: K,
@@ -98,15 +103,29 @@ export default function AdminSettingsPage() {
     )
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    updateSettings({
-      ...form,
-      otherSocials: form.otherSocials.filter(
-        (s) => s.label.trim() || s.url.trim(),
-      ),
-    })
-    setSaved(true)
+    if (saving) return
+    setSaving(true)
+    setSaveError('')
+    setSaved(false)
+    try {
+      await updateSettings({
+        ...form,
+        otherSocials: form.otherSocials.filter(
+          (s) => s.label.trim() || s.url.trim(),
+        ),
+      })
+      setSaved(true)
+      toast.success('Settings saved', 'Website settings were updated in the database.')
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : 'Failed to save website settings.'
+      setSaveError(msg)
+      toast.error('Could not save settings', msg)
+    } finally {
+      setSaving(false)
+    }
   }
 
   return (
@@ -679,6 +698,12 @@ export default function AdminSettingsPage() {
           </>
         )}
 
+        {saveError && (
+          <div className="admin-alert-banner" role="alert">
+            {saveError}
+          </div>
+        )}
+
         {saved && (
           <p className="admin-saved-banner" role="status">
             Website settings saved.
@@ -686,14 +711,19 @@ export default function AdminSettingsPage() {
         )}
 
         <div className="admin-form-actions">
-          <button className="admin-btn" type="submit">
-            Save Settings
-          </button>
+          <AdminSubmitButton
+            idleLabel="Save Settings"
+            isSubmitting={saving}
+            loadingLabel="Saving..."
+            type="submit"
+          />
           <button
             className="admin-btn admin-btn--outline"
+            disabled={saving}
             onClick={() => {
               resetDemoData()
               setSaved(false)
+              toast.info('CMS data reset', 'Local demo defaults were restored.')
             }}
             type="button"
           >

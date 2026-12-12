@@ -2,11 +2,15 @@
 
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import AdminModal from '@/components/admin/admin-modal'
+import AdminSubmitButton from '@/components/admin/admin-submit-button'
 import {
   useAdminStore,
   type AdminProject,
   type ContentStatus,
 } from '@/context/admin-store'
+import { useAdminToast } from '@/context/admin-toast'
+import AdminProjectEditorPage from '@/pages/admin/AdminProjectEditorPage'
 
 const PAGE_SIZE = 5
 
@@ -15,11 +19,19 @@ const statuses: ('All' | ContentStatus)[] = ['All', 'Published', 'Draft', 'Archi
 
 export default function AdminProjectsPage() {
   const { state, updateProject, deleteProject } = useAdminStore()
+  const toast = useAdminToast()
   const [query, setQuery] = useState('')
   const [categoryFilter, setCategoryFilter] = useState<string>('All')
   const [statusFilter, setStatusFilter] = useState<'All' | ContentStatus>('All')
   const [page, setPage] = useState(1)
   const [pendingDelete, setPendingDelete] = useState<AdminProject | null>(null)
+  const [deleting, setDeleting] = useState(false)
+  const [busyId, setBusyId] = useState<string | null>(null)
+  const [modalState, setModalState] = useState<{
+    open: boolean
+    recordId: string | null
+  }>({ open: false, recordId: null })
+  const [modalSubmitting, setModalSubmitting] = useState(false)
 
   const normalizedQuery = query.trim().toLowerCase()
 
@@ -43,21 +55,68 @@ export default function AdminProjectsPage() {
   const startIndex = (safePage - 1) * PAGE_SIZE
   const paginated = filtered.slice(startIndex, startIndex + PAGE_SIZE)
 
-  function handleTogglePublish(project: AdminProject) {
+  async function handleTogglePublish(project: AdminProject) {
+    if (busyId) return
     const nextStatus: ContentStatus =
       project.status === 'Published' ? 'Draft' : 'Published'
-    updateProject(project.id, { status: nextStatus })
+    setBusyId(project.id)
+    try {
+      await updateProject(project.id, { status: nextStatus })
+      toast.success(
+        nextStatus === 'Published' ? 'Project published' : 'Project unpublished',
+        `“${project.title}” is now ${nextStatus}.`,
+      )
+    } catch (err) {
+      toast.error(
+        'Status update failed',
+        err instanceof Error ? err.message : 'Please try again.',
+      )
+    } finally {
+      setBusyId(null)
+    }
   }
 
-  function handleToggleFeatured(project: AdminProject) {
-    updateProject(project.id, { featured: !project.featured })
+  async function handleToggleFeatured(project: AdminProject) {
+    if (busyId) return
+    const nextFeatured = !project.featured
+    setBusyId(project.id)
+    try {
+      await updateProject(project.id, { featured: nextFeatured })
+      toast.success(
+        nextFeatured ? 'Project featured' : 'Removed from featured',
+        `“${project.title}” updated.`,
+      )
+    } catch (err) {
+      toast.error(
+        'Update failed',
+        err instanceof Error ? err.message : 'Please try again.',
+      )
+    } finally {
+      setBusyId(null)
+    }
   }
 
-  function confirmDelete() {
-    if (!pendingDelete) return
-    deleteProject(pendingDelete.id)
-    setPendingDelete(null)
+  async function confirmDelete() {
+    if (!pendingDelete || deleting) return
+    const target = pendingDelete
+    setDeleting(true)
+    try {
+      await deleteProject(target.id)
+      setPendingDelete(null)
+      toast.success('Project deleted', `“${target.title}” was permanently removed.`)
+    } catch (err) {
+      toast.error(
+        'Delete failed',
+        err instanceof Error ? err.message : 'Could not delete project.',
+      )
+    } finally {
+      setDeleting(false)
+    }
   }
+
+  const editingProject = modalState.recordId
+    ? state.projects.find((p) => p.id === modalState.recordId)
+    : null
 
   return (
     <div className="admin-stack">
@@ -73,9 +132,13 @@ export default function AdminProjectsPage() {
           <Link className="admin-btn admin-btn--outline" to="/projects">
             Public Projects ↗
           </Link>
-          <Link className="admin-btn" to="/admin/projects/new">
+          <button
+            className="admin-btn"
+            onClick={() => setModalState({ open: true, recordId: null })}
+            type="button"
+          >
             + Add Project
-          </Link>
+          </button>
         </div>
       </div>
 
@@ -86,15 +149,16 @@ export default function AdminProjectsPage() {
             <span>This removes the project record from your CMS workspace.</span>
           </div>
           <div className="admin-form-actions">
-            <button
-              className="admin-btn admin-btn--danger"
-              onClick={confirmDelete}
-              type="button"
-            >
-              Confirm Delete
-            </button>
+            <AdminSubmitButton
+              idleLabel="Confirm Delete"
+              isSubmitting={deleting}
+              loadingLabel="Deleting..."
+              onClick={() => void confirmDelete()}
+              variant="danger"
+            />
             <button
               className="admin-btn admin-btn--outline"
+              disabled={deleting}
               onClick={() => setPendingDelete(null)}
               type="button"
             >
@@ -195,12 +259,16 @@ export default function AdminProjectsPage() {
                     </td>
                     <td>
                       <div className="admin-project-cell">
-                        <Link
-                          className="admin-project-title"
-                          to={`/admin/projects/${project.id}/edit`}
+                        <button
+                          className="admin-project-title admin-inline-btn"
+                          onClick={() =>
+                            setModalState({ open: true, recordId: project.id })
+                          }
+                          style={{ padding: 0, textAlign: 'left' }}
+                          type="button"
                         >
                           {project.title}
-                        </Link>
+                        </button>
                         {project.featured && (
                           <span className="admin-featured-tag">Featured</span>
                         )}
@@ -219,28 +287,34 @@ export default function AdminProjectsPage() {
                     </td>
                     <td className="admin-td-right">
                       <div className="admin-row-actions">
-                        <Link
-                          className="admin-inline-link"
-                          to={`/admin/projects/${project.id}/edit`}
-                        >
-                          Edit
-                        </Link>
                         <button
                           className="admin-inline-btn"
-                          onClick={() => handleTogglePublish(project)}
+                          onClick={() =>
+                            setModalState({ open: true, recordId: project.id })
+                          }
+                          type="button"
+                        >
+                          Edit
+                        </button>
+                        <button
+                          className="admin-inline-btn"
+                          disabled={busyId === project.id}
+                          onClick={() => void handleTogglePublish(project)}
                           type="button"
                         >
                           {project.status === 'Published' ? 'Unpublish' : 'Publish'}
                         </button>
                         <button
                           className="admin-inline-btn"
-                          onClick={() => handleToggleFeatured(project)}
+                          disabled={busyId === project.id}
+                          onClick={() => void handleToggleFeatured(project)}
                           type="button"
                         >
                           {project.featured ? 'Unfeature' : 'Feature'}
                         </button>
                         <button
                           className="admin-inline-btn admin-inline-btn--danger"
+                          disabled={busyId === project.id}
                           onClick={() => setPendingDelete(project)}
                           type="button"
                         >
@@ -291,6 +365,34 @@ export default function AdminProjectsPage() {
           </div>
         </div>
       </div>
+
+      <AdminModal
+        onClose={() => {
+          setModalState({ open: false, recordId: null })
+          setModalSubmitting(false)
+        }}
+        open={modalState.open}
+        preventClose={modalSubmitting}
+        size="xl"
+        subtitle={
+          editingProject
+            ? `Editing “${editingProject.title}”`
+            : 'Add a new project to your portfolio database.'
+        }
+        title={editingProject ? 'Edit Project' : 'Add Project'}
+      >
+        <AdminProjectEditorPage
+          key={modalState.recordId ?? 'new-project'}
+          modalMode
+          onCancel={() => setModalState({ open: false, recordId: null })}
+          onSubmittingChange={setModalSubmitting}
+          onSuccess={() => {
+            setModalState({ open: false, recordId: null })
+            setModalSubmitting(false)
+          }}
+          recordId={modalState.recordId}
+        />
+      </AdminModal>
     </div>
   )
 }

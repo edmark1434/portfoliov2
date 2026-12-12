@@ -2,6 +2,8 @@ import { pool } from '../config/db.mjs'
 
 export async function upsertProfileAndSocials(b) {
   const client = await pool.connect()
+  const hasPhotoMediaId = Object.hasOwn(b, 'photoMediaId')
+  const photoMediaId = b.photoMediaId || null
   try {
     await client.query('BEGIN')
     const existing = await client.query(`SELECT id FROM profile LIMIT 1`)
@@ -18,6 +20,7 @@ export async function upsertProfileAndSocials(b) {
            location = $6,
            email = $7,
            availability_text = $8,
+           profile_media_id = CASE WHEN $9::boolean THEN $10::uuid ELSE profile_media_id END,
            updated_at = NOW()
          WHERE id = $1`,
         [
@@ -29,12 +32,14 @@ export async function upsertProfileAndSocials(b) {
           b.location || null,
           b.email || null,
           b.availability || null,
+          hasPhotoMediaId,
+          photoMediaId,
         ],
       )
     } else {
       const ins = await client.query(
-        `INSERT INTO profile (full_name, professional_title, short_bio, about_content, location, email, availability_text)
-         VALUES ($1,$2,$3,$4,$5,$6,$7)
+        `INSERT INTO profile (full_name, professional_title, short_bio, about_content, location, email, availability_text, profile_media_id)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
          RETURNING id`,
         [
           b.fullName,
@@ -44,6 +49,7 @@ export async function upsertProfileAndSocials(b) {
           b.location || null,
           b.email || null,
           b.availability || null,
+          photoMediaId,
         ],
       )
       profileId = ins.rows[0].id
