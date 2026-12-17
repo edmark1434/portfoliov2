@@ -176,7 +176,7 @@ export default function HomePage() {
               <div className="bento-projects-info">
                 <div className="bento-card-header">
                   <div className="bento-card-title-group">
-                    <span className="bento-icon-tile" aria-hidden="true">
+                    <span className="bento-icon-tile bento-icon-tile--projects" aria-hidden="true">
                       <FolderKanban size={16} />
                     </span>
                     <div>
@@ -247,7 +247,7 @@ export default function HomePage() {
           <article className="bento-card bento-card--labs">
             <div className="bento-card-header">
               <div className="bento-card-title-group">
-                <span className="bento-icon-tile" aria-hidden="true">
+                <span className="bento-icon-tile bento-icon-tile--labs" aria-hidden="true">
                   <Terminal size={16} />
                 </span>
                 <h2 className="bento-card-title">Labs & Systems</h2>
@@ -286,7 +286,7 @@ export default function HomePage() {
           <article className="bento-card bento-card--focus">
             <div className="bento-card-header">
               <div className="bento-card-title-group">
-                <span className="bento-icon-tile" aria-hidden="true">
+                <span className="bento-icon-tile bento-icon-tile--skills" aria-hidden="true">
                   <Cpu size={16} />
                 </span>
                 <h2 className="bento-card-title">Focus & Skills</h2>
@@ -317,7 +317,7 @@ export default function HomePage() {
           <article className="bento-card bento-card--experience">
             <div className="bento-card-header">
               <div className="bento-card-title-group">
-                <span className="bento-icon-tile" aria-hidden="true">
+                <span className="bento-icon-tile bento-icon-tile--experience" aria-hidden="true">
                   <Layers size={16} />
                 </span>
                 <h2 className="bento-card-title">Experience</h2>
@@ -355,7 +355,7 @@ export default function HomePage() {
           <article className="bento-card bento-card--credentials">
             <div className="bento-card-header">
               <div className="bento-card-title-group">
-                <span className="bento-icon-tile" aria-hidden="true">
+                <span className="bento-icon-tile bento-icon-tile--credentials" aria-hidden="true">
                   {featuredCertificates.length > 0 ? (
                     <Award size={16} />
                   ) : (

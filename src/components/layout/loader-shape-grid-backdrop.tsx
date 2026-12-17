@@ -36,10 +36,10 @@ export default function LoaderShapeGridBackdrop() {
         fade={0.9}
         fillOpacity={isDark ? 0.14 : 0.16}
         glow={0.32}
-        hoverColor="#B38B6D"
-        hoverFillColor="#B38B6D"
+        hoverColor={isDark ? '#5C7CFA' : '#4A6CF2'}
+        hoverFillColor={isDark ? '#5C7CFA' : '#4A6CF2'}
         intro={!shouldReduceMotion}
-        lineColor={isDark ? '#262626' : '#E5E7EB'}
+        lineColor={isDark ? '#253356' : '#D5E0FA'}
         lineWidth={1}
         opacity={isDark ? 0.85 : 0.9}
         paused={Boolean(shouldReduceMotion)}

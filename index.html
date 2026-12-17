@@ -7,21 +7,21 @@
       name="description"
       content="A personal portfolio for software, systems, and technical projects."
     />
-    <meta name="theme-color" content="#0A0A0A" />
+    <meta name="theme-color" content="#EDF2FF" />
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap"
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
       rel="stylesheet"
     />
     <script>
       try {
         const savedTheme = localStorage.getItem('portfolio-theme')
-        const theme = savedTheme === 'light' ? 'light' : 'dark'
+        const theme = savedTheme === 'dark' ? 'dark' : 'light'
         document.documentElement.dataset.theme = theme
       } catch {
-        document.documentElement.dataset.theme = 'dark'
+        document.documentElement.dataset.theme = 'light'
       }
     </script>
     <title>Edmark — Developer portfolio</title>

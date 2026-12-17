@@ -4,7 +4,7 @@ import { isUuid } from '../utils/http.mjs'
 
 const { Pool } = pg
 
-let cachedPool = null
+const GLOBAL_POOL_KEY = Symbol.for('portfoliov2.pgPool')
 
 function shouldUseSsl(databaseUrl) {
   if (!databaseUrl) return false
@@ -17,19 +17,35 @@ function shouldUseSsl(databaseUrl) {
 }
 
 export function getPool() {
-  if (cachedPool) return cachedPool
   if (!env.databaseUrl) {
     throw new Error(
       'DATABASE_URL is not configured. Set it in the project root .env locally or in Vercel Environment Variables.',
     )
   }
 
-  cachedPool = new Pool({
+  const existing = globalThis[GLOBAL_POOL_KEY]
+  if (existing && existing.databaseUrl === env.databaseUrl) {
+    return existing.pool
+  }
+
+  if (existing?.pool) {
+    existing.pool.end().catch(() => {})
+  }
+
+  const poolInstance = new Pool({
     connectionString: env.databaseUrl,
-    max: 5,
+    max: 3,
+    idleTimeoutMillis: 10_000,
+    connectionTimeoutMillis: 10_000,
+    allowExitOnIdle: true,
     ssl: shouldUseSsl(env.databaseUrl) ? { rejectUnauthorized: false } : false,
   })
-  return cachedPool
+
+  globalThis[GLOBAL_POOL_KEY] = {
+    databaseUrl: env.databaseUrl,
+    pool: poolInstance,
+  }
+  return poolInstance
 }
 
 // Proxy object so existing `pool.query(...)` and `pool.connect()` calls work lazily in serverless

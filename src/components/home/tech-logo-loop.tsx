@@ -258,7 +258,7 @@ export default function TechLogoLoop({
   if (activeLogos.length === 0) return null
 
   if (variant === 'bento') {
-    const fadeColor = isDark ? '#141414' : '#F5F1E8'
+    const fadeColor = isDark ? '#18223C' : '#FFFFFF'
     return shouldReduceMotion ? (
       <ul className="bento-driver-static-list">
         {activeLogos.map((item) => (

@@ -63,3 +63,10 @@ Reconstruct the public portfolio into a single-viewport, sidebar-driven bento da
 - [x] Add `isPgCryptHash` + `verifyPgCryptPassword` (`pgcrypto` `crypt()`) support alongside `scrypt:` hashes while rejecting plaintext or unrecognized formats
 - [x] Remove username placeholder hint from `src/pages/admin/AdminLoginPage.tsx`
 - [x] Add static & runtime guard tests in `server/tests/auth.test.mjs` and verify 22/22 tests, `npm run build`, and `npm run lint` pass
+
+## Milestone 9: Soft Claymorphism Studio UI Renovation
+- [x] Configure `Plus Jakarta Sans` + `JetBrains Mono` typography and Daylight Clay (`#EDF2FF`) light-mode default with dark-clay toggle in `index.html`
+- [x] Add semantic color-coded clay icon tile modifiers (`--projects`, `--labs`, `--skills`, `--experience`, `--credentials`) in `src/pages/HomePage.tsx`
+- [x] Sync `TechLogoLoop` (`variant="bento"`) fade colors and `<ShapeGrid />` backdrop lines/hover accents (`#4A6CF2` / `#5C7CFA`) in `src/components/home/tech-logo-loop.tsx` and `src/components/layout/loader-shape-grid-backdrop.tsx`
+- [x] Implement full Soft Claymorphism Studio theme (`--clay-*` Light + Dark tokens, detached floating sidebar, 22px matte-clay bento cards, 3D cobalt CTAs, mint status/verified pills, harmonized subpages, loaders, and `/admin/login`) in `src/styles/bento-shell.css`
+- [x] Verify `npm run build`, `npm run lint`, and `node --test server/tests/*.test.mjs` (24/24) pass
