@@ -11,6 +11,7 @@ import {
   type ProjectVisibility,
 } from '@/context/admin-store'
 import { useAdminToast } from '@/context/admin-toast'
+import { detectMediaFileType } from '@/lib/media-upload'
 
 function slugify(value: string) {
   return value
@@ -80,7 +81,8 @@ export default function AdminProjectEditorPage({
   const params = useParams()
   const id = modalMode ? recordId ?? undefined : params.id
   const navigate = useNavigate()
-  const { state, createProject, updateProject, deleteProject } = useAdminStore()
+  const { state, createProject, updateProject, deleteProject, createMediaAsset } =
+    useAdminStore()
   const toast = useAdminToast()
 
   const existing = id ? state.projects.find((p) => p.id === id) : undefined
@@ -119,11 +121,12 @@ export default function AdminProjectEditorPage({
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false)
   const [errorMessage, setErrorMessage] = useState('')
   const [savedNotice, setSavedNotice] = useState('')
+  const [uploadingMedia, setUploadingMedia] = useState(false)
   const [submittingAction, setSubmittingAction] = useState<
     null | 'draft' | 'publish' | 'delete'
   >(null)
 
-  const isBusy = submittingAction !== null
+  const isBusy = submittingAction !== null || uploadingMedia
 
   useEffect(() => {
     onSubmittingChange?.(isBusy)
@@ -139,47 +142,114 @@ export default function AdminProjectEditorPage({
     setSavedNotice('')
   }
 
-  function handleCoverUpload(event: ChangeEvent<HTMLInputElement>) {
+  async function handleCoverUpload(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
+    event.target.value = ''
     if (!file) return
-    const reader = new FileReader()
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        setForm((prev) => ({ ...prev, coverImage: reader.result as string }))
-      }
+
+    setErrorMessage('')
+    setSavedNotice('')
+    setUploadingMedia(true)
+    try {
+      const uploaded = await createMediaAsset(
+        {
+          fileName: file.name,
+          url: '',
+          folder: 'Projects',
+          fileType: detectMediaFileType(file),
+          sizeBytes: file.size,
+          dimensions: 'Project Cover',
+        },
+        file,
+      )
+      setForm((prev) => ({ ...prev, coverImage: uploaded.url }))
+      toast.success('Cover image uploaded', 'Saved to S3 media storage.')
+    } catch (error: unknown) {
+      const message =
+        error instanceof Error ? error.message : 'Cover image upload failed.'
+      setErrorMessage(message)
+      toast.error('Upload failed', message)
+    } finally {
+      setUploadingMedia(false)
     }
-    reader.readAsDataURL(file)
   }
 
-  function handleGalleryUpload(event: ChangeEvent<HTMLInputElement>) {
+  async function handleGalleryUpload(event: ChangeEvent<HTMLInputElement>) {
     const files = Array.from(event.target.files ?? [])
-    files.forEach((file) => {
-      const reader = new FileReader()
-      reader.onload = () => {
-        if (typeof reader.result === 'string') {
-          setForm((prev) => ({
-            ...prev,
-            gallery: [...prev.gallery, reader.result as string],
-          }))
-        }
+    event.target.value = ''
+    if (files.length === 0) return
+
+    setErrorMessage('')
+    setSavedNotice('')
+    setUploadingMedia(true)
+    try {
+      const uploadedUrls: string[] = []
+      for (const file of files) {
+        const uploaded = await createMediaAsset(
+          {
+            fileName: file.name,
+            url: '',
+            folder: 'Projects',
+            fileType: detectMediaFileType(file),
+            sizeBytes: file.size,
+            dimensions: 'Project Gallery',
+          },
+          file,
+        )
+        uploadedUrls.push(uploaded.url)
       }
-      reader.readAsDataURL(file)
-    })
+      setForm((prev) => ({
+        ...prev,
+        gallery: [...prev.gallery, ...uploadedUrls],
+      }))
+      toast.success(
+        `Uploaded ${uploadedUrls.length} screenshot${uploadedUrls.length > 1 ? 's' : ''}`,
+        'Saved to S3 media storage.',
+      )
+    } catch (error: unknown) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : 'Gallery image upload failed.'
+      setErrorMessage(message)
+      toast.error('Upload failed', message)
+    } finally {
+      setUploadingMedia(false)
+    }
   }
 
-  function handleArchitectureUpload(event: ChangeEvent<HTMLInputElement>) {
+  async function handleArchitectureUpload(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
+    event.target.value = ''
     if (!file) return
-    const reader = new FileReader()
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        setForm((prev) => ({
-          ...prev,
-          architectureImage: reader.result as string,
-        }))
-      }
+
+    setErrorMessage('')
+    setSavedNotice('')
+    setUploadingMedia(true)
+    try {
+      const uploaded = await createMediaAsset(
+        {
+          fileName: file.name,
+          url: '',
+          folder: 'Projects',
+          fileType: detectMediaFileType(file),
+          sizeBytes: file.size,
+          dimensions: 'Architecture Diagram',
+        },
+        file,
+      )
+      setForm((prev) => ({ ...prev, architectureImage: uploaded.url }))
+      toast.success('Architecture diagram uploaded', 'Saved to S3 media storage.')
+    } catch (error: unknown) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : 'Architecture diagram upload failed.'
+      setErrorMessage(message)
+      toast.error('Upload failed', message)
+    } finally {
+      setUploadingMedia(false)
     }
-    reader.readAsDataURL(file)
   }
 
   async function saveProject(targetStatus: ContentStatus) {

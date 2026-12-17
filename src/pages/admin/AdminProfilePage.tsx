@@ -12,19 +12,11 @@ import {
   useAdminStore,
   type AdminMediaAsset,
   type AdminProfile,
-  type MediaFileType,
 } from '@/context/admin-store'
 import { useAdminToast } from '@/context/admin-toast'
+import { detectMediaFileType } from '@/lib/media-upload'
 
-function getMediaFileType(file: File): MediaFileType {
-  const mimeType = file.type.toLowerCase()
-  if (mimeType.includes('svg')) return 'SVG'
-  if (mimeType.includes('png')) return 'PNG'
-  if (mimeType.includes('jpeg')) return 'JPEG'
-  if (mimeType.includes('webp')) return 'WebP'
-  if (mimeType.includes('gif')) return 'GIF'
-  return 'Image'
-}
+const MAX_RESUME_BYTES = 10 * 1024 * 1024
 
 export default function AdminProfilePage() {
   const { state, createMediaAsset, updateProfile } = useAdminStore()
@@ -33,6 +25,7 @@ export default function AdminProfilePage() {
   const [saved, setSaved] = useState(false)
   const [error, setError] = useState('')
   const [uploadingPhoto, setUploadingPhoto] = useState(false)
+  const [uploadingResume, setUploadingResume] = useState(false)
   const [saving, setSaving] = useState(false)
 
   const photoInputRef = useRef<HTMLInputElement>(null)
@@ -60,7 +53,7 @@ export default function AdminProfilePage() {
         fileName: file.name,
         url: '',
         folder: 'Profile',
-        fileType: getMediaFileType(file),
+        fileType: detectMediaFileType(file),
         sizeBytes: file.size,
         dimensions: 'Profile photo',
       }
@@ -70,6 +63,7 @@ export default function AdminProfilePage() {
         photoUrl: uploaded.url,
         photoMediaId: uploaded.id,
       }))
+      toast.success('Profile photo uploaded', 'Saved to S3 media storage. Click Save Changes to apply.')
     } catch (uploadError) {
       setError(
         uploadError instanceof Error
@@ -81,22 +75,55 @@ export default function AdminProfilePage() {
     }
   }
 
-  function handleResumeUpload(event: ChangeEvent<HTMLInputElement>) {
+  async function handleResumeUpload(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
-    if (!file) return
-    const reader = new FileReader()
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        setSaved(false)
-        setForm((prev) => ({
-          ...prev,
-          resumeFileName: file.name,
-          resumeFileUrl: reader.result as string,
-        }))
-      }
-    }
-    reader.readAsDataURL(file)
     event.target.value = ''
+    if (!file) return
+
+    const isPdf =
+      file.type === 'application/pdf' ||
+      file.name.toLowerCase().endsWith('.pdf')
+    if (!isPdf) {
+      setError('Resume must be a PDF file.')
+      return
+    }
+    if (file.size <= 0 || file.size > MAX_RESUME_BYTES) {
+      setError('Resume PDF must be between 1 byte and 10 MB.')
+      return
+    }
+
+    setError('')
+    setSaved(false)
+    setUploadingResume(true)
+    try {
+      const uploaded = await createMediaAsset(
+        {
+          fileName: file.name,
+          url: '',
+          folder: 'Resume',
+          fileType: 'PDF',
+          sizeBytes: file.size,
+          dimensions: 'PDF Document',
+        },
+        file,
+      )
+      setForm((prev) => ({
+        ...prev,
+        resumeMediaId: uploaded.id,
+        resumeFileName: uploaded.fileName,
+        resumeFileUrl: `/api/profile/resume/${uploaded.id}`,
+      }))
+      toast.success('Resume PDF uploaded to S3', 'Click Save Changes to publish it to your profile.')
+    } catch (uploadError) {
+      const msg =
+        uploadError instanceof Error
+          ? uploadError.message
+          : 'Resume PDF upload failed.'
+      setError(msg)
+      toast.error('Resume upload failed', msg)
+    } finally {
+      setUploadingResume(false)
+    }
   }
 
   function addSocialLink() {
@@ -123,7 +150,7 @@ export default function AdminProfilePage() {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (saving || uploadingPhoto) return
+    if (saving || uploadingPhoto || uploadingResume) return
     if (!form.fullName.trim()) {
       setError('Full name is required.')
       return
@@ -402,10 +429,11 @@ export default function AdminProfilePage() {
             <div className="admin-form-actions">
               <button
                 className="admin-btn admin-btn--outline"
+                disabled={uploadingResume || saving}
                 onClick={() => resumeInputRef.current?.click()}
                 type="button"
               >
-                Upload Resume PDF
+                {uploadingResume ? 'Uploading PDF…' : 'Upload Resume PDF'}
               </button>
               {form.resumeFileUrl && (
                 <>
@@ -418,10 +446,12 @@ export default function AdminProfilePage() {
                   </a>
                   <button
                     className="admin-inline-btn admin-inline-btn--danger"
+                    disabled={uploadingResume || saving}
                     onClick={() => {
                       setSaved(false)
                       setForm((prev) => ({
                         ...prev,
+                        resumeMediaId: '',
                         resumeFileName: '',
                         resumeFileUrl: '',
                       }))
@@ -450,8 +480,12 @@ export default function AdminProfilePage() {
 
         <div className="admin-form-actions">
           <AdminSubmitButton
-            disabled={uploadingPhoto}
-            idleLabel="Save Changes"
+            disabled={uploadingPhoto || uploadingResume}
+            idleLabel={
+              uploadingPhoto || uploadingResume
+                ? 'Uploading file...'
+                : 'Save Changes'
+            }
             isSubmitting={saving}
             loadingLabel="Saving..."
             type="submit"

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { logAudit } from '../config/db.mjs'
 import {
   createMediaUploadUrl,
+  deleteMediaObject,
   getMediaObject,
   getCloudFrontFileUrl,
   verifyUploadedMedia,
@@ -12,6 +13,7 @@ import { isUuid, readJsonBody, sendJson } from '../utils/http.mjs'
 import {
   isValidMediaStorageKey,
   normalizeMediaFolder,
+  sanitizeDownloadFileName,
   validateMediaUpload,
 } from '../utils/media-validation.mjs'
 
@@ -44,6 +46,36 @@ export async function getProfilePhotoHandler(_req, res, params) {
   const bytes = await image.Body.transformToByteArray()
   res.writeHead(200, {
     'Content-Type': asset.mime_type,
+    'Content-Length': bytes.byteLength,
+    'Cache-Control': 'public, max-age=3600',
+    'X-Content-Type-Options': 'nosniff',
+  })
+  res.end(Buffer.from(bytes))
+}
+
+export async function getProfileResumeHandler(_req, res, params) {
+  if (!isUuid(params.id)) {
+    sendJson(res, 400, { error: 'Invalid resume ID.' })
+    return
+  }
+
+  const asset = await mediaModel.getProfileResume(params.id)
+  if (!asset) {
+    sendJson(res, 404, { error: 'Resume PDF not found.' })
+    return
+  }
+
+  const pdf = await getMediaObject(asset.storage_key)
+  if (!pdf.Body) {
+    sendJson(res, 404, { error: 'Resume file not found in storage.' })
+    return
+  }
+
+  const bytes = await pdf.Body.transformToByteArray()
+  const safeName = sanitizeDownloadFileName(asset.file_name, 'resume.pdf')
+  res.writeHead(200, {
+    'Content-Type': 'application/pdf',
+    'Content-Disposition': `attachment; filename="${safeName}"`,
     'Content-Length': bytes.byteLength,
     'Cache-Control': 'public, max-age=3600',
     'X-Content-Type-Options': 'nosniff',
@@ -154,6 +186,12 @@ export async function updateMediaHandler(req, res, params) {
     sendJson(res, 400, { error: 'Invalid media ID.' })
     return
   }
+  const existing = await mediaModel.getMediaAssetById(params.id)
+  if (!existing) {
+    sendJson(res, 404, { error: 'Media asset not found.' })
+    return
+  }
+
   const body = await readJsonBody(req)
   let updates = body
   if (body.storageKey) {
@@ -196,15 +234,46 @@ export async function updateMediaHandler(req, res, params) {
     }
   }
   await mediaModel.updateMediaAsset(params.id, updates)
+  if (
+    body.storageKey &&
+    existing.storage_key &&
+    existing.storage_key !== body.storageKey &&
+    isValidMediaStorageKey(
+      existing.storage_key,
+      existing.folder,
+      existing.mime_type,
+    )
+  ) {
+    await deleteMediaObject(existing.storage_key).catch(() => {})
+  }
   sendJson(res, 200, { ok: true })
 }
 
 export async function deleteMediaHandler(req, res, params) {
+  if (!req.adminUser) {
+    sendJson(res, 401, { error: 'Admin authorization required.' })
+    return
+  }
   if (!isUuid(params.id)) {
     sendJson(res, 400, { error: 'Invalid media ID.' })
     return
   }
+  const existing = await mediaModel.getMediaAssetById(params.id)
+  if (!existing) {
+    sendJson(res, 404, { error: 'Media asset not found.' })
+    return
+  }
   await mediaModel.deleteMediaAsset(params.id)
-  await logAudit('DELETE_MEDIA', 'media_assets', params.id, params.id, req)
+  if (
+    existing.storage_key &&
+    isValidMediaStorageKey(
+      existing.storage_key,
+      existing.folder,
+      existing.mime_type,
+    )
+  ) {
+    await deleteMediaObject(existing.storage_key).catch(() => {})
+  }
+  await logAudit('DELETE_MEDIA', 'media_assets', params.id, existing.file_name || params.id, req)
   sendJson(res, 200, { ok: true })
 }

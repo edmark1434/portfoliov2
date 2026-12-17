@@ -1,4 +1,5 @@
 import {
+  DeleteObjectCommand,
   GetObjectCommand,
   HeadObjectCommand,
   PutObjectCommand,
@@ -86,4 +87,22 @@ export async function verifyUploadedMedia({
     result.ContentLength === sizeBytes &&
     result.ContentType?.toLowerCase() === mimeType.toLowerCase()
   )
+}
+
+export async function deleteMediaObject(storageKey) {
+  if (!storageKey) return
+  const { client: s3, bucket } = getS3Config()
+  try {
+    await s3.send(
+      new DeleteObjectCommand({
+        Bucket: bucket,
+        Key: storageKey,
+      }),
+    )
+  } catch (error) {
+    if (error?.$metadata?.httpStatusCode === 404 || error?.name === 'NoSuchKey') {
+      return
+    }
+    throw error
+  }
 }

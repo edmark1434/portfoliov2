@@ -1,6 +1,17 @@
 import { pool } from '../config/db.mjs'
 import { formatDateYmd } from '../utils/mappers.mjs'
 
+export async function getMediaAssetById(id) {
+  const result = await pool.query(
+    `SELECT id, storage_key, folder, mime_type, file_name, file_url
+     FROM media_assets
+     WHERE id = $1
+     LIMIT 1`,
+    [id],
+  )
+  return result.rows[0] || null
+}
+
 export async function getProfilePhoto(id) {
   const result = await pool.query(
     `SELECT m.storage_key, m.mime_type
@@ -9,6 +20,19 @@ export async function getProfilePhoto(id) {
      WHERE p.profile_media_id = $1
        AND m.folder = 'profile'
        AND m.mime_type LIKE 'image/%'
+     LIMIT 1`,
+    [id],
+  )
+  return result.rows[0] || null
+}
+
+export async function getProfileResume(id) {
+  const result = await pool.query(
+    `SELECT m.storage_key, m.mime_type, m.file_name
+     FROM profile p
+     JOIN media_assets m ON m.id = p.resume_media_id
+     WHERE p.resume_media_id = $1
+       AND m.mime_type = 'application/pdf'
      LIMIT 1`,
     [id],
   )

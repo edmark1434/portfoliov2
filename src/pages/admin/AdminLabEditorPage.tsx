@@ -14,6 +14,7 @@ import {
   type ProjectVisibility,
 } from '@/context/admin-store'
 import { useAdminToast } from '@/context/admin-toast'
+import { detectMediaFileType } from '@/lib/media-upload'
 
 function slugify(value: string) {
   return value
@@ -79,7 +80,8 @@ export default function AdminLabEditorPage({
   const params = useParams()
   const id = modalMode ? recordId ?? undefined : params.id
   const navigate = useNavigate()
-  const { state, createLab, updateLab, deleteLab } = useAdminStore()
+  const { state, createLab, updateLab, deleteLab, createMediaAsset } =
+    useAdminStore()
   const toast = useAdminToast()
 
   const existing = id ? state.labs.find((l) => l.id === id) : undefined
@@ -115,11 +117,12 @@ export default function AdminLabEditorPage({
   const [errorMessage, setErrorMessage] = useState('')
   const [savedNotice, setSavedNotice] = useState('')
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false)
+  const [uploadingMedia, setUploadingMedia] = useState(false)
   const [submittingAction, setSubmittingAction] = useState<
     null | 'draft' | 'publish' | 'delete'
   >(null)
 
-  const isBusy = submittingAction !== null
+  const isBusy = submittingAction !== null || uploadingMedia
 
   useEffect(() => {
     onSubmittingChange?.(isBusy)
@@ -135,32 +138,78 @@ export default function AdminLabEditorPage({
     setSavedNotice('')
   }
 
-  function handleDiagramUpload(event: ChangeEvent<HTMLInputElement>) {
+  async function handleDiagramUpload(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
+    event.target.value = ''
     if (!file) return
-    const reader = new FileReader()
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        setForm((prev) => ({ ...prev, diagramImage: reader.result as string }))
-      }
+
+    setErrorMessage('')
+    setSavedNotice('')
+    setUploadingMedia(true)
+    try {
+      const uploaded = await createMediaAsset(
+        {
+          fileName: file.name,
+          url: '',
+          folder: 'Labs',
+          fileType: detectMediaFileType(file),
+          sizeBytes: file.size,
+          dimensions: 'Lab Diagram',
+        },
+        file,
+      )
+      setForm((prev) => ({ ...prev, diagramImage: uploaded.url }))
+      toast.success('Topology diagram uploaded', 'Saved to S3 media storage.')
+    } catch (error: unknown) {
+      const message =
+        error instanceof Error ? error.message : 'Diagram upload failed.'
+      setErrorMessage(message)
+      toast.error('Upload failed', message)
+    } finally {
+      setUploadingMedia(false)
     }
-    reader.readAsDataURL(file)
   }
 
-  function handleScreenshotsUpload(event: ChangeEvent<HTMLInputElement>) {
+  async function handleScreenshotsUpload(event: ChangeEvent<HTMLInputElement>) {
     const files = Array.from(event.target.files ?? [])
-    files.forEach((file) => {
-      const reader = new FileReader()
-      reader.onload = () => {
-        if (typeof reader.result === 'string') {
-          setForm((prev) => ({
-            ...prev,
-            screenshots: [...prev.screenshots, reader.result as string],
-          }))
-        }
+    event.target.value = ''
+    if (files.length === 0) return
+
+    setErrorMessage('')
+    setSavedNotice('')
+    setUploadingMedia(true)
+    try {
+      const uploadedUrls: string[] = []
+      for (const file of files) {
+        const uploaded = await createMediaAsset(
+          {
+            fileName: file.name,
+            url: '',
+            folder: 'Labs',
+            fileType: detectMediaFileType(file),
+            sizeBytes: file.size,
+            dimensions: 'Lab Screenshot',
+          },
+          file,
+        )
+        uploadedUrls.push(uploaded.url)
       }
-      reader.readAsDataURL(file)
-    })
+      setForm((prev) => ({
+        ...prev,
+        screenshots: [...prev.screenshots, ...uploadedUrls],
+      }))
+      toast.success(
+        `Uploaded ${uploadedUrls.length} screenshot${uploadedUrls.length > 1 ? 's' : ''}`,
+        'Saved to S3 media storage.',
+      )
+    } catch (error: unknown) {
+      const message =
+        error instanceof Error ? error.message : 'Screenshot upload failed.'
+      setErrorMessage(message)
+      toast.error('Upload failed', message)
+    } finally {
+      setUploadingMedia(false)
+    }
   }
 
   function toggleRelatedSkill(skillId: string) {

@@ -103,20 +103,30 @@ export default function HomePage() {
         </div>
 
         <div className="bento-hero-actions">
-          {profile.resumeFileUrl && (
+          <Link className="bento-pill-btn" to="/contact">
+            <MessageSquare aria-hidden="true" size={15} />
+            <span>Contact / Hire Me</span>
+          </Link>
+          {profile.resumeFileUrl ? (
             <a
               className="bento-pill-btn bento-pill-btn--ghost"
               download={profile.resumeFileName || true}
               href={profile.resumeFileUrl}
             >
               <Download aria-hidden="true" size={15} />
-              <span>Resume</span>
+              <span>Download Resume</span>
             </a>
+          ) : (
+            <button
+              className="bento-pill-btn bento-pill-btn--ghost"
+              disabled
+              title="Upload a resume PDF in Admin Profile to enable direct download."
+              type="button"
+            >
+              <Download aria-hidden="true" size={15} />
+              <span>Download Resume</span>
+            </button>
           )}
-          <Link className="bento-pill-btn" to="/contact">
-            <MessageSquare aria-hidden="true" size={15} />
-            <span>Contact / Hire Me</span>
-          </Link>
         </div>
       </header>
 

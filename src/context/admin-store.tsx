@@ -24,6 +24,7 @@ import {
 import { labs as initialLabs } from '@/data/labs'
 import { projects as initialProjects } from '@/data/projects'
 import { apiRequest } from '@/lib/api'
+import { detectMediaFileType, resolveUploadMimeType } from '@/lib/media-upload'
 
 export type ContentStatus = 'Published' | 'Draft' | 'Archived'
 
@@ -160,10 +161,14 @@ export type AdminArticle = {
 export const MEDIA_FOLDERS = [
   'Projects',
   'Profile',
+  'Resume',
   'Experience',
+  'Education',
+  'Skills',
   'Labs',
   'Blog',
   'Certificates',
+  'Settings',
 ] as const
 
 export type MediaFolder = (typeof MEDIA_FOLDERS)[number]
@@ -272,6 +277,7 @@ export type AdminProfile = {
   githubUrl: string
   linkedinUrl: string
   otherLinks: SocialLinkEntry[]
+  resumeMediaId: string
   resumeFileName: string
   resumeFileUrl: string
 }
@@ -349,6 +355,10 @@ function toMediaCmsItem(asset: AdminMediaAsset): CmsItem {
 }
 
 async function uploadMediaFile(file: File, folder: MediaFolder) {
+  const mimeType = resolveUploadMimeType(file)
+  if (!mimeType) {
+    throw new Error('Could not determine file MIME type. Please upload a standard image or PDF file.')
+  }
   const uploadResult = await apiRequest<{
     uploadUrl: string
     storageKey: string
@@ -357,7 +367,7 @@ async function uploadMediaFile(file: File, folder: MediaFolder) {
     method: 'POST',
     body: JSON.stringify({
       fileName: file.name,
-      mimeType: file.type,
+      mimeType,
       sizeBytes: file.size,
       folder,
     }),
@@ -366,7 +376,7 @@ async function uploadMediaFile(file: File, folder: MediaFolder) {
 
   const s3Response = await fetch(uploadResult.data.uploadUrl, {
     method: 'PUT',
-    headers: { 'Content-Type': file.type },
+    headers: { 'Content-Type': mimeType },
     body: file,
   })
   if (!s3Response.ok) {
@@ -376,6 +386,7 @@ async function uploadMediaFile(file: File, folder: MediaFolder) {
   }
 
   return {
+    mimeType,
     storageKey: uploadResult.data.storageKey,
     fileUrl: uploadResult.data.fileUrl,
   }
@@ -1030,6 +1041,7 @@ function createInitialState(): AdminState {
       githubUrl: 'https://github.com/your-username',
       linkedinUrl: 'https://www.linkedin.com/in/your-profile/',
       otherLinks: [],
+      resumeMediaId: '',
       resumeFileName: '',
       resumeFileUrl: '',
     },
@@ -1888,7 +1900,7 @@ export function AdminStoreProvider({
       body: JSON.stringify({
         fileName: file.name,
         storageKey: upload.storageKey,
-        mimeType: file.type,
+        mimeType: upload.mimeType,
         sizeBytes: file.size,
         folder: asset.folder,
       }),
@@ -1899,6 +1911,7 @@ export function AdminStoreProvider({
       ...asset,
       fileName: file.name,
       url: upload.fileUrl,
+      fileType: asset.fileType || detectMediaFileType(file),
       sizeBytes: file.size,
       id: createResult.data.id,
       uploadedAt: createResult.data.uploadedAt,
@@ -1927,7 +1940,7 @@ export function AdminStoreProvider({
     if (!existing) throw new Error('Media asset no longer exists.')
 
     const upload = await uploadMediaFile(file, existing.folder)
-    const mimeType = file.type
+    const mimeType = upload.mimeType
     const response = await apiRequest(`/api/media/${id}`, {
       method: 'PATCH',
       body: JSON.stringify({
@@ -1945,18 +1958,7 @@ export function AdminStoreProvider({
       ...existing,
       fileName: file.name,
       url: upload.fileUrl,
-      fileType:
-        mimeType === 'image/svg+xml'
-          ? 'SVG'
-          : mimeType === 'image/png'
-            ? 'PNG'
-            : mimeType === 'image/jpeg'
-              ? 'JPEG'
-              : mimeType === 'image/webp'
-                ? 'WebP'
-                : mimeType === 'image/gif'
-                  ? 'GIF'
-                : 'Image',
+      fileType: detectMediaFileType(file),
       sizeBytes: file.size,
       dimensions,
     } satisfies AdminMediaAsset

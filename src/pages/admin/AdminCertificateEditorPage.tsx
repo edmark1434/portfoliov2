@@ -97,11 +97,12 @@ export default function AdminCertificateEditorPage({
   )
   const [error, setError] = useState('')
   const [uploadError, setUploadError] = useState('')
+  const [uploadingMedia, setUploadingMedia] = useState(false)
   const [submittingAction, setSubmittingAction] = useState<
     null | 'draft' | 'publish'
   >(null)
 
-  const isBusy = submittingAction !== null
+  const isBusy = submittingAction !== null || uploadingMedia
 
   useEffect(() => {
     onSubmittingChange?.(isBusy)
@@ -109,9 +110,10 @@ export default function AdminCertificateEditorPage({
 
   const mediaAssets = state.media
 
-  function handleFileUpload(event: ChangeEvent<HTMLInputElement>) {
+  async function handleFileUpload(event: ChangeEvent<HTMLInputElement>) {
     setUploadError('')
     const file = event.target.files?.[0]
+    event.target.value = ''
     if (!file) return
 
     if (!ALLOWED_TYPES.includes(file.type)) {
@@ -125,35 +127,35 @@ export default function AdminCertificateEditorPage({
       return
     }
 
-    const reader = new FileReader()
-    reader.onload = () => {
-      const dataUrl = typeof reader.result === 'string' ? reader.result : ''
-      if (!dataUrl) return
-      setUploadError('')
-      void createMediaAsset({
-        fileName: file.name,
-        url: dataUrl,
-        folder: 'Certificates',
-        fileType: detectFileType(file.type),
-        sizeBytes: file.size,
-        dimensions: file.type === 'application/pdf' ? 'PDF Document' : 'Uploaded',
-      }, file)
-        .then((createdMedia) => {
-          setMediaAssetId(createdMedia.id)
-          setPreviewUrl(createdMedia.url)
-          setMediaFileName(file.name)
-          setMediaMimeType(file.type)
-        })
-        .catch((error: unknown) => {
-          setUploadError(
-            error instanceof Error
-              ? error.message
-              : 'Certificate upload failed.',
-          )
-        })
+    setUploadingMedia(true)
+    try {
+      const createdMedia = await createMediaAsset(
+        {
+          fileName: file.name,
+          url: '',
+          folder: 'Certificates',
+          fileType: detectFileType(file.type),
+          sizeBytes: file.size,
+          dimensions:
+            file.type === 'application/pdf' ? 'PDF Document' : 'Uploaded',
+        },
+        file,
+      )
+      setMediaAssetId(createdMedia.id)
+      setPreviewUrl(createdMedia.url)
+      setMediaFileName(file.name)
+      setMediaMimeType(file.type)
+      toast.success('Certificate uploaded', 'Saved to S3 media storage.')
+    } catch (uploadErr: unknown) {
+      const message =
+        uploadErr instanceof Error
+          ? uploadErr.message
+          : 'Certificate upload failed.'
+      setUploadError(message)
+      toast.error('Upload failed', message)
+    } finally {
+      setUploadingMedia(false)
     }
-    reader.readAsDataURL(file)
-    event.target.value = ''
   }
 
   function handleSelectMedia(assetId: string) {

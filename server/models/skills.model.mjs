@@ -1,5 +1,6 @@
 import { pool } from '../config/db.mjs'
 import { isUuid } from '../utils/http.mjs'
+import { resolveMediaAssetId } from './media-link.mjs'
 import { formatDateYmd, UI_TO_DB_SKILL_LEVEL } from '../utils/mappers.mjs'
 
 async function syncSkillRelations(client, skillId, b) {
@@ -59,54 +60,16 @@ async function syncSkillRelations(client, skillId, b) {
   }
 }
 
-async function resolveSkillIconMediaId(client, iconUrl, skillName) {
-  if (iconUrl === undefined) return undefined
-  const trimmed = String(iconUrl || '').trim()
-  if (!trimmed) return null
-
-  const existing = await client.query(
-    `SELECT id FROM media_assets WHERE file_url = $1 LIMIT 1`,
-    [trimmed],
-  )
-  if (existing.rows[0]?.id) {
-    return existing.rows[0].id
-  }
-
-  const safeName =
-    String(skillName || 'skill')
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-|-$/g, '') || 'skill'
-  const mimeType = trimmed.startsWith('data:image/png')
-    ? 'image/png'
-    : trimmed.startsWith('data:image/jpeg')
-      ? 'image/jpeg'
-      : trimmed.startsWith('data:image/webp')
-        ? 'image/webp'
-        : trimmed.startsWith('data:image/svg')
-          ? 'image/svg+xml'
-          : 'image/png'
-
-  const inserted = await client.query(
-    `INSERT INTO media_assets (file_name, storage_key, file_url, mime_type, file_size, folder)
-     VALUES ($1, $2, $3, $4, $5, 'skills')
-     RETURNING id`,
-    [
-      `${safeName}-icon`,
-      `skills/${Date.now()}-${safeName}`,
-      trimmed,
-      mimeType,
-      trimmed.length,
-    ],
-  )
-  return inserted.rows[0].id
-}
-
 export async function createSkill(b) {
   const client = await pool.connect()
   try {
     await client.query('BEGIN')
-    const iconMediaId = await resolveSkillIconMediaId(client, b.icon, b.name)
+    const iconMediaId = await resolveMediaAssetId(client, {
+      mediaId: b.iconMediaId,
+      url: b.icon,
+      folder: 'skills',
+      fileName: `${b.name || 'skill'}-icon`,
+    })
     const result = await client.query(
       `INSERT INTO skills (name, category, description, experience_level, display_order, is_visible, icon_media_id)
        VALUES ($1,$2,$3,$4,$5,$6,$7)
@@ -140,7 +103,12 @@ export async function updateSkill(id, b) {
   const client = await pool.connect()
   try {
     await client.query('BEGIN')
-    const iconMediaId = await resolveSkillIconMediaId(client, b.icon, b.name)
+    const iconMediaId = await resolveMediaAssetId(client, {
+      mediaId: b.iconMediaId,
+      url: b.icon,
+      folder: 'skills',
+      fileName: `${b.name || 'skill'}-icon`,
+    })
     await client.query(
       `UPDATE skills SET
          name = COALESCE($2, name),

@@ -25,8 +25,16 @@ export async function handleRequest(req, res) {
 
     await matched.handler(req, res, matched.params)
   } catch (error) {
-    console.error(`[API] ${req.method} ${url.pathname} failed:`, error)
-    sendJson(res, 500, {
+    const status =
+      typeof error?.statusCode === 'number' &&
+      error.statusCode >= 400 &&
+      error.statusCode < 500
+        ? error.statusCode
+        : 500
+    if (status >= 500) {
+      console.error(`[API] ${req.method} ${url.pathname} failed:`, error)
+    }
+    sendJson(res, status, {
       error: error instanceof Error ? error.message : 'Internal server error',
     })
   }

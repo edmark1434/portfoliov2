@@ -4,6 +4,7 @@ import { useState, type ChangeEvent, type FormEvent } from 'react'
 import AdminSubmitButton from '@/components/admin/admin-submit-button'
 import { useAdminStore, type SiteSettings } from '@/context/admin-store'
 import { useAdminToast } from '@/context/admin-toast'
+import { detectMediaFileType } from '@/lib/media-upload'
 
 type SettingsTab = 'General' | 'Appearance' | 'SEO' | 'Homepage' | 'Social Links'
 
@@ -26,12 +27,14 @@ const timezones = [
 ]
 
 export default function AdminSettingsPage() {
-  const { state, updateSettings, resetDemoData } = useAdminStore()
+  const { state, updateSettings, resetDemoData, createMediaAsset } =
+    useAdminStore()
   const toast = useAdminToast()
   const [activeTab, setActiveTab] = useState<SettingsTab>('General')
   const [form, setForm] = useState<SiteSettings>(state.settings)
   const [saved, setSaved] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [uploadingField, setUploadingField] = useState<string | null>(null)
   const [saveError, setSaveError] = useState('')
 
   function updateField<K extends keyof SiteSettings>(
@@ -39,10 +42,11 @@ export default function AdminSettingsPage() {
     value: SiteSettings[K],
   ) {
     setSaved(false)
+    setSaveError('')
     setForm((prev) => ({ ...prev, [key]: value }))
   }
 
-  function handleImageUpload(
+  async function handleImageUpload(
     key:
       | 'logoUrl'
       | 'faviconUrl'
@@ -52,15 +56,38 @@ export default function AdminSettingsPage() {
     event: ChangeEvent<HTMLInputElement>,
   ) {
     const file = event.target.files?.[0]
-    if (!file) return
-    const reader = new FileReader()
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        updateField(key, reader.result)
-      }
-    }
-    reader.readAsDataURL(file)
     event.target.value = ''
+    if (!file) return
+
+    const folder =
+      key === 'aboutPhotoUrl' || key === 'lanyardPhotoUrl'
+        ? 'Profile'
+        : 'Settings'
+
+    setSaveError('')
+    setUploadingField(key)
+    try {
+      const uploaded = await createMediaAsset(
+        {
+          fileName: file.name,
+          url: '',
+          folder,
+          fileType: detectMediaFileType(file),
+          sizeBytes: file.size,
+          dimensions: 'Setting Asset',
+        },
+        file,
+      )
+      updateField(key, uploaded.url)
+      toast.success('Image uploaded to S3', 'Click Save Settings to publish.')
+    } catch (error: unknown) {
+      const message =
+        error instanceof Error ? error.message : 'Image upload failed.'
+      setSaveError(message)
+      toast.error('Upload failed', message)
+    } finally {
+      setUploadingField(null)
+    }
   }
 
   function toggleFeaturedProject(projectId: string) {
@@ -712,14 +739,15 @@ export default function AdminSettingsPage() {
 
         <div className="admin-form-actions">
           <AdminSubmitButton
-            idleLabel="Save Settings"
+            disabled={uploadingField !== null}
+            idleLabel={uploadingField ? 'Uploading file...' : 'Save Settings'}
             isSubmitting={saving}
             loadingLabel="Saving..."
             type="submit"
           />
           <button
             className="admin-btn admin-btn--outline"
-            disabled={saving}
+            disabled={saving || uploadingField !== null}
             onClick={() => {
               resetDemoData()
               setSaved(false)

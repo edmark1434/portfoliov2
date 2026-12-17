@@ -50,6 +50,7 @@ import {
   createMediaUploadUrlHandler,
   deleteMediaHandler,
   getProfilePhotoHandler,
+  getProfileResumeHandler,
   updateMediaHandler,
 } from '../controllers/media.controller.mjs'
 import {
@@ -189,6 +190,7 @@ export const routes = [
 
   // Media
   compileRoute('GET', '/api/profile/photo/:id', getProfilePhotoHandler),
+  compileRoute('GET', '/api/profile/resume/:id', getProfileResumeHandler),
   compileRoute('POST', '/api/media/upload-url', createMediaUploadUrlHandler, {
     auth: 'admin',
   }),

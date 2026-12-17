@@ -26,6 +26,10 @@ export async function getBootstrapData() {
     settingsRes,
     skillProjectsRes,
     skillLabsRes,
+    projectSkillsRes,
+    projectImagesRes,
+    labImagesRes,
+    articleTagsRes,
   ] = await Promise.all([
     pool.query(
       `SELECT p.*, m.file_url AS cover_url, am.file_url AS arch_url
@@ -93,7 +97,72 @@ export async function getBootstrapData() {
          INNER JOIN labs l ON l.id = ls.lab_id`,
       )
       .catch(() => ({ rows: [] })),
+    pool
+      .query(
+        `SELECT ps.project_id, s.name AS skill_name
+         FROM project_skills ps
+         INNER JOIN skills s ON s.id = ps.skill_id`,
+      )
+      .catch(() => ({ rows: [] })),
+    pool
+      .query(
+        `SELECT pi.project_id, m.file_url
+         FROM project_images pi
+         INNER JOIN media_assets m ON m.id = pi.media_id
+         ORDER BY pi.display_order ASC, pi.created_at ASC`,
+      )
+      .catch(() => ({ rows: [] })),
+    pool
+      .query(
+        `SELECT li.lab_id, m.file_url
+         FROM lab_images li
+         INNER JOIN media_assets m ON m.id = li.media_id
+         ORDER BY li.display_order ASC`,
+      )
+      .catch(() => ({ rows: [] })),
+    pool
+      .query(
+        `SELECT at.article_id, t.name AS tag_name
+         FROM article_tags at
+         INNER JOIN tags t ON t.id = at.tag_id`,
+      )
+      .catch(() => ({ rows: [] })),
   ])
+
+  const projectTechnologiesMap = new Map()
+  for (const row of projectSkillsRes.rows) {
+    const list = projectTechnologiesMap.get(row.project_id) || []
+    list.push(row.skill_name)
+    projectTechnologiesMap.set(row.project_id, list)
+  }
+
+  const projectGalleryMap = new Map()
+  for (const row of projectImagesRes.rows) {
+    const list = projectGalleryMap.get(row.project_id) || []
+    if (row.file_url) list.push(row.file_url)
+    projectGalleryMap.set(row.project_id, list)
+  }
+
+  const labScreenshotsMap = new Map()
+  for (const row of labImagesRes.rows) {
+    const list = labScreenshotsMap.get(row.lab_id) || []
+    if (row.file_url) list.push(row.file_url)
+    labScreenshotsMap.set(row.lab_id, list)
+  }
+
+  const articleTagsMap = new Map()
+  for (const row of articleTagsRes.rows) {
+    const list = articleTagsMap.get(row.article_id) || []
+    list.push(row.tag_name)
+    articleTagsMap.set(row.article_id, list)
+  }
+
+  const labRelatedSkillsMap = new Map()
+  for (const row of skillLabsRes.rows) {
+    const list = labRelatedSkillsMap.get(row.lab_id) || []
+    list.push(row.skill_id)
+    labRelatedSkillsMap.set(row.lab_id, list)
+  }
 
   const projects = projectsRes.rows.map((r) => ({
     id: r.id,
@@ -107,9 +176,9 @@ export async function getBootstrapData() {
     responsibilities: r.responsibilities
       ? r.responsibilities.split(/\r?\n|,\s*/).filter(Boolean)
       : [],
-    technologies: [],
+    technologies: projectTechnologiesMap.get(r.id) || [],
     coverImage: r.cover_url || '/art/project-one.svg',
-    gallery: [],
+    gallery: projectGalleryMap.get(r.id) || [],
     demoUrl: r.live_url || '',
     repoUrl: r.repository_url || '',
     challengesAndLessons: [r.challenges, r.lessons_learned]
@@ -218,13 +287,13 @@ export async function getBootstrapData() {
     diagramImage: r.arch_url || '',
     procedure: r.procedure ? r.procedure.split(/\r?\n/).filter(Boolean) : [],
     configSnippet: r.configuration || '',
-    screenshots: [],
+    screenshots: labScreenshotsMap.get(r.id) || [],
     testingAndResults: [r.testing_method, r.results].filter(Boolean).join('\n'),
     troubleshootingNotes: r.troubleshooting_notes || '',
     lessonsLearned: r.lessons_learned
       ? r.lessons_learned.split(/\r?\n/).filter(Boolean)
       : [],
-    relatedSkillIds: [],
+    relatedSkillIds: labRelatedSkillsMap.get(r.id) || [],
     visibility: r.status === 'published' ? 'Public' : 'Private',
     status: toUiStatus(r.status),
     updatedAt: formatDateYmd(r.updated_at),
@@ -238,7 +307,7 @@ export async function getBootstrapData() {
     coverImage: r.cover_url || '/art/project-one.svg',
     content: r.content,
     category: r.category || 'Development',
-    tags: [],
+    tags: articleTagsMap.get(r.id) || [],
     status: toUiStatus(r.status),
     publishDate: formatDateYmd(r.published_at || r.created_at),
     seoTitle: r.seo_title || '',
@@ -251,7 +320,7 @@ export async function getBootstrapData() {
     fileName: r.file_name,
     url: r.file_url || r.storage_key,
     folder: r.folder
-      ? r.folder.charAt(0).toUpperCase() + r.folder.slice(1)
+      ? r.folder.charAt(0).toUpperCase() + r.folder.slice(1).toLowerCase()
       : 'Projects',
     fileType: r.mime_type.includes('pdf')
       ? 'PDF'
@@ -321,8 +390,11 @@ export async function getBootstrapData() {
         githubUrl: githubRow?.url || '',
         linkedinUrl: linkedinRow?.url || '',
         otherLinks,
+        resumeMediaId: profileRow.resume_media_id || '',
         resumeFileName: profileRow.resume_name || '',
-        resumeFileUrl: profileRow.resume_url || '',
+        resumeFileUrl: profileRow.resume_media_id
+          ? `/api/profile/resume/${profileRow.resume_media_id}`
+          : profileRow.resume_url || '',
       }
     : null
 

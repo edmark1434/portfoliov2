@@ -399,8 +399,11 @@ export async function getPublicPortfolioData() {
         githubUrl: githubRow?.url || '',
         linkedinUrl: linkedinRow?.url || '',
         otherLinks,
+        resumeMediaId: profileRow.resume_media_id || '',
         resumeFileName: profileRow.resume_name || '',
-        resumeFileUrl: profileRow.resume_url || '',
+        resumeFileUrl: profileRow.resume_media_id
+          ? `/api/profile/resume/${profileRow.resume_media_id}`
+          : profileRow.resume_url || '',
       }
     : null
 

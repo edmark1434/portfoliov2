@@ -4,6 +4,7 @@ import {
   isValidMediaStorageKey,
   MAX_MEDIA_UPLOAD_BYTES,
   normalizeMediaFolder,
+  sanitizeDownloadFileName,
   validateMediaUpload,
 } from '../utils/media-validation.mjs'
 
@@ -63,9 +64,36 @@ test('validateMediaUpload rejects unsupported, empty, and oversized files', () =
 
 test('media storage keys are constrained to the normalized folder and file type', () => {
   const key = 'projects/550e8400-e29b-41d4-a716-446655440000.jpg'
+  const resumeKey = 'resume/550e8400-e29b-41d4-a716-446655440000.pdf'
   assert.equal(normalizeMediaFolder('Projects'), 'projects')
+  assert.equal(normalizeMediaFolder('Resume'), 'resume')
   assert.equal(normalizeMediaFolder('../private'), null)
   assert.equal(isValidMediaStorageKey(key, 'Projects', 'image/jpeg'), true)
+  assert.equal(isValidMediaStorageKey(resumeKey, 'Resume', 'application/pdf'), true)
   assert.equal(isValidMediaStorageKey(key, 'Profile', 'image/jpeg'), false)
   assert.equal(isValidMediaStorageKey(key, 'Projects', 'image/png'), false)
+})
+
+test('favicon ICO MIME types and download filename sanitization are supported', () => {
+  assert.equal(
+    validateMediaUpload({
+      fileName: 'favicon.ico',
+      mimeType: 'image/x-icon',
+      sizeBytes: 2048,
+    }).extension,
+    'ico',
+  )
+  assert.equal(
+    validateMediaUpload({
+      fileName: 'favicon.ico',
+      mimeType: 'image/vnd.microsoft.icon',
+      sizeBytes: 2048,
+    }).valid,
+    true,
+  )
+  assert.equal(
+    sanitizeDownloadFileName('../evil/\r\nEdmark_Resume "2026".pdf'),
+    'Edmark_Resume 2026.pdf',
+  )
+  assert.equal(sanitizeDownloadFileName(''), 'resume.pdf')
 })

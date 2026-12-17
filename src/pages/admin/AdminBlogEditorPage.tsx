@@ -12,6 +12,7 @@ import {
 } from '@/context/admin-store'
 import { useAdminToast } from '@/context/admin-toast'
 import { ARTICLE_CATEGORIES, type ArticleCategory } from '@/data/articles'
+import { detectMediaFileType } from '@/lib/media-upload'
 
 function slugify(value: string) {
   return value
@@ -61,7 +62,13 @@ export default function AdminBlogEditorPage({
   const params = useParams()
   const id = modalMode ? recordId ?? undefined : params.id
   const navigate = useNavigate()
-  const { state, createArticle, updateArticle, deleteArticle } = useAdminStore()
+  const {
+    state,
+    createArticle,
+    updateArticle,
+    deleteArticle,
+    createMediaAsset,
+  } = useAdminStore()
   const toast = useAdminToast()
 
   const existing = id ? state.articles.find((a) => a.id === id) : undefined
@@ -91,11 +98,12 @@ export default function AdminBlogEditorPage({
   const [errorMessage, setErrorMessage] = useState('')
   const [savedNotice, setSavedNotice] = useState('')
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false)
+  const [uploadingMedia, setUploadingMedia] = useState(false)
   const [submittingAction, setSubmittingAction] = useState<
     null | 'draft' | 'publish' | 'delete'
   >(null)
 
-  const isBusy = submittingAction !== null
+  const isBusy = submittingAction !== null || uploadingMedia
 
   useEffect(() => {
     onSubmittingChange?.(isBusy)
@@ -111,16 +119,36 @@ export default function AdminBlogEditorPage({
     setSavedNotice('')
   }
 
-  function handleCoverUpload(event: ChangeEvent<HTMLInputElement>) {
+  async function handleCoverUpload(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
+    event.target.value = ''
     if (!file) return
-    const reader = new FileReader()
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        setForm((prev) => ({ ...prev, coverImage: reader.result as string }))
-      }
+
+    setErrorMessage('')
+    setSavedNotice('')
+    setUploadingMedia(true)
+    try {
+      const uploaded = await createMediaAsset(
+        {
+          fileName: file.name,
+          url: '',
+          folder: 'Blog',
+          fileType: detectMediaFileType(file),
+          sizeBytes: file.size,
+          dimensions: 'Article Cover',
+        },
+        file,
+      )
+      setForm((prev) => ({ ...prev, coverImage: uploaded.url }))
+      toast.success('Cover image uploaded', 'Saved to S3 media storage.')
+    } catch (error: unknown) {
+      const message =
+        error instanceof Error ? error.message : 'Cover image upload failed.'
+      setErrorMessage(message)
+      toast.error('Upload failed', message)
+    } finally {
+      setUploadingMedia(false)
     }
-    reader.readAsDataURL(file)
   }
 
   function insertSnippet(snippet: string) {

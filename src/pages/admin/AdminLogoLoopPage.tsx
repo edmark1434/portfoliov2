@@ -7,6 +7,7 @@ import AdminSubmitButton from '@/components/admin/admin-submit-button'
 import { useAdminStore } from '@/context/admin-store'
 import { useAdminToast } from '@/context/admin-toast'
 import { DEFAULT_TECH_LOGOS, type TechLogoEntry } from '@/data/site-content'
+import { detectMediaFileType } from '@/lib/media-upload'
 
 export default function AdminLogoLoopPage() {
   const { state, updateSettings, createMediaAsset } = useAdminStore()
@@ -22,6 +23,7 @@ export default function AdminLogoLoopPage() {
   const [newImageUrl, setNewImageUrl] = useState('')
   const [saved, setSaved] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [uploading, setUploading] = useState(false)
   const [uploadError, setUploadError] = useState('')
 
   async function persist(
@@ -55,55 +57,46 @@ export default function AdminLogoLoopPage() {
     }
   }
 
-  function handleUploadImage(
+  async function handleUploadImage(
     event: ChangeEvent<HTMLInputElement>,
     targetId?: string,
   ) {
     const file = event.target.files?.[0]
+    event.target.value = ''
     if (!file) return
-    const reader = new FileReader()
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        const dataUrl = reader.result
-        setUploadError('')
-        void createMediaAsset({
+
+    setUploadError('')
+    setUploading(true)
+    try {
+      const created = await createMediaAsset(
+        {
           fileName: file.name,
-          url: dataUrl,
-          folder: 'Projects',
-          fileType: file.type.includes('svg')
-            ? 'SVG'
-            : file.type.includes('png')
-              ? 'PNG'
-              : file.type.includes('webp')
-                ? 'WebP'
-                : file.type.includes('gif')
-                  ? 'GIF'
-                  : file.type.includes('jpeg')
-                    ? 'JPEG'
-                    : 'Image',
+          url: '',
+          folder: 'Skills',
+          fileType: detectMediaFileType(file),
           sizeBytes: file.size,
           dimensions: 'Logo',
-        }, file)
-          .then((created) => {
-            if (targetId) {
-              persist(
-                logos.map((l) =>
-                  l.id === targetId ? { ...l, imageUrl: created.url } : l,
-                ),
-              )
-            } else {
-              setNewImageUrl(created.url)
-            }
-          })
-          .catch((error: unknown) => {
-            setUploadError(
-              error instanceof Error ? error.message : 'Logo upload failed.',
-            )
-          })
+        },
+        file,
+      )
+      if (targetId) {
+        await persist(
+          logos.map((l) =>
+            l.id === targetId ? { ...l, imageUrl: created.url } : l,
+          ),
+        )
+      } else {
+        setNewImageUrl(created.url)
+        toast.success('Logo uploaded', 'Saved to S3 media storage.')
       }
+    } catch (error: unknown) {
+      const message =
+        error instanceof Error ? error.message : 'Logo upload failed.'
+      setUploadError(message)
+      toast.error('Logo upload failed', message)
+    } finally {
+      setUploading(false)
     }
-    reader.readAsDataURL(file)
-    event.target.value = ''
   }
 
   async function handleAdd(event: FormEvent) {
@@ -239,14 +232,15 @@ export default function AdminLogoLoopPage() {
           <div className="admin-modal-footer">
             <button
               className="admin-btn admin-btn--outline"
-              disabled={saving}
+              disabled={saving || uploading}
               onClick={() => setAddModalOpen(false)}
               type="button"
             >
               Cancel
             </button>
             <AdminSubmitButton
-              idleLabel="Add Logo"
+              disabled={uploading}
+              idleLabel={uploading ? 'Uploading logo...' : 'Add Logo'}
               isSubmitting={saving}
               loadingLabel="Saving..."
               type="submit"

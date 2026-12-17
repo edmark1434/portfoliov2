@@ -7,6 +7,8 @@ const MEDIA_TYPES = {
   'image/png': 'png',
   'image/svg+xml': 'svg',
   'image/webp': 'webp',
+  'image/x-icon': 'ico',
+  'image/vnd.microsoft.icon': 'ico',
   'application/pdf': 'pdf',
 }
 
@@ -61,4 +63,14 @@ export function isValidMediaStorageKey(storageKey, folder, mimeType) {
     fileName?.endsWith(`.${extension}`) &&
     expectedKey.test(id)
   )
+}
+
+export function sanitizeDownloadFileName(fileName, fallback = 'resume.pdf') {
+  const base = String(fileName || '')
+    .split(/[\\/]/)
+    .pop()
+    ?.replace(/[\r\n"<>|:*?]/g, '')
+    .replace(/[^\x20-\x7E]/g, '')
+    .trim()
+  return base ? base.slice(0, 180) : fallback
 }

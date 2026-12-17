@@ -202,6 +202,8 @@ test('route table protects all admin and mutating CMS endpoints with auth middle
   const publicRoutes = [
     ['GET', '/api/health'],
     ['GET', '/api/portfolio'],
+    ['GET', '/api/profile/photo/:id'],
+    ['GET', '/api/profile/resume/:id'],
     ['POST', '/api/messages'],
     ['POST', '/api/admin/auth/login'],
     ['GET', '/api/admin/auth/session'],

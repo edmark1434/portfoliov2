@@ -8,7 +8,6 @@ import {
   BadgeCheck,
   BookOpen,
   Briefcase,
-  Download,
   FolderKanban,
   Globe,
   Home,
@@ -16,7 +15,6 @@ import {
   Mail,
   MapPin,
   Menu,
-  MessageSquare,
   Terminal,
   User,
   X,
@@ -260,23 +258,8 @@ export default function PortfolioSidebarShell({ children }: PropsWithChildren) {
           })}
         </nav>
 
-        {/* Sidebar Footer Actions */}
+        {/* Sidebar Footer */}
         <div className="portfolio-sidebar-footer">
-          {profile.resumeFileUrl ? (
-            <a
-              className="portfolio-cv-btn"
-              download={profile.resumeFileName || true}
-              href={profile.resumeFileUrl}
-            >
-              <Download aria-hidden="true" size={15} />
-              <span>Download Resume</span>
-            </a>
-          ) : (
-            <Link className="portfolio-cv-btn" to="/contact">
-              <MessageSquare aria-hidden="true" size={15} />
-              <span>Request Resume</span>
-            </Link>
-          )}
           <p className="portfolio-sidebar-copyright">
             © {new Date().getFullYear()} {profile.firstName} · All rights reserved
           </p>

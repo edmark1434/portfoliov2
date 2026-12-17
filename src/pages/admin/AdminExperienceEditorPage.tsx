@@ -11,6 +11,7 @@ import {
   type EmploymentType,
 } from '@/context/admin-store'
 import { useAdminToast } from '@/context/admin-toast'
+import { detectMediaFileType } from '@/lib/media-upload'
 
 type ExperienceForm = {
   position: string
@@ -58,8 +59,13 @@ export default function AdminExperienceEditorPage({
   const params = useParams()
   const id = modalMode ? recordId ?? undefined : params.id
   const navigate = useNavigate()
-  const { state, createExperience, updateExperience, deleteExperience } =
-    useAdminStore()
+  const {
+    state,
+    createExperience,
+    updateExperience,
+    deleteExperience,
+    createMediaAsset,
+  } = useAdminStore()
   const toast = useAdminToast()
 
   const existing = id ? state.experiences.find((e) => e.id === id) : undefined
@@ -89,26 +95,47 @@ export default function AdminExperienceEditorPage({
   const [errorMessage, setErrorMessage] = useState('')
   const [savedNotice, setSavedNotice] = useState('')
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false)
+  const [uploadingMedia, setUploadingMedia] = useState(false)
   const [submittingAction, setSubmittingAction] = useState<
     null | 'draft' | 'publish' | 'delete'
   >(null)
 
-  const isBusy = submittingAction !== null
+  const isBusy = submittingAction !== null || uploadingMedia
 
   useEffect(() => {
     onSubmittingChange?.(isBusy)
   }, [isBusy, onSubmittingChange])
 
-  function handleLogoUpload(event: ChangeEvent<HTMLInputElement>) {
+  async function handleLogoUpload(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
+    event.target.value = ''
     if (!file) return
-    const reader = new FileReader()
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        setForm((prev) => ({ ...prev, companyLogo: reader.result as string }))
-      }
+
+    setErrorMessage('')
+    setSavedNotice('')
+    setUploadingMedia(true)
+    try {
+      const uploaded = await createMediaAsset(
+        {
+          fileName: file.name,
+          url: '',
+          folder: 'Experience',
+          fileType: detectMediaFileType(file),
+          sizeBytes: file.size,
+          dimensions: 'Company Logo',
+        },
+        file,
+      )
+      setForm((prev) => ({ ...prev, companyLogo: uploaded.url }))
+      toast.success('Company logo uploaded', 'Saved to S3 media storage.')
+    } catch (error: unknown) {
+      const message =
+        error instanceof Error ? error.message : 'Company logo upload failed.'
+      setErrorMessage(message)
+      toast.error('Upload failed', message)
+    } finally {
+      setUploadingMedia(false)
     }
-    reader.readAsDataURL(file)
   }
 
   async function save(targetStatus: ContentStatus) {

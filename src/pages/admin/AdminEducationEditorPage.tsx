@@ -10,6 +10,7 @@ import {
   type ContentStatus,
 } from '@/context/admin-store'
 import { useAdminToast } from '@/context/admin-toast'
+import { detectMediaFileType } from '@/lib/media-upload'
 
 type EducationForm = {
   institution: string
@@ -51,8 +52,13 @@ export default function AdminEducationEditorPage({
   const params = useParams()
   const id = modalMode ? recordId ?? undefined : params.id
   const navigate = useNavigate()
-  const { state, createEducation, updateEducation, deleteEducation } =
-    useAdminStore()
+  const {
+    state,
+    createEducation,
+    updateEducation,
+    deleteEducation,
+    createMediaAsset,
+  } = useAdminStore()
   const toast = useAdminToast()
 
   const existing = id ? state.education.find((e) => e.id === id) : undefined
@@ -79,26 +85,49 @@ export default function AdminEducationEditorPage({
   const [errorMessage, setErrorMessage] = useState('')
   const [savedNotice, setSavedNotice] = useState('')
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false)
+  const [uploadingMedia, setUploadingMedia] = useState(false)
   const [submittingAction, setSubmittingAction] = useState<
     null | 'draft' | 'publish' | 'delete'
   >(null)
 
-  const isBusy = submittingAction !== null
+  const isBusy = submittingAction !== null || uploadingMedia
 
   useEffect(() => {
     onSubmittingChange?.(isBusy)
   }, [isBusy, onSubmittingChange])
 
-  function handleLogoUpload(event: ChangeEvent<HTMLInputElement>) {
+  async function handleLogoUpload(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
+    event.target.value = ''
     if (!file) return
-    const reader = new FileReader()
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        setForm((prev) => ({ ...prev, schoolLogo: reader.result as string }))
-      }
+
+    setErrorMessage('')
+    setSavedNotice('')
+    setUploadingMedia(true)
+    try {
+      const uploaded = await createMediaAsset(
+        {
+          fileName: file.name,
+          url: '',
+          folder: 'Education',
+          fileType: detectMediaFileType(file),
+          sizeBytes: file.size,
+          dimensions: 'Institution Logo',
+        },
+        file,
+      )
+      setForm((prev) => ({ ...prev, schoolLogo: uploaded.url }))
+      toast.success('Institution logo uploaded', 'Saved to S3 media storage.')
+    } catch (error: unknown) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : 'Institution logo upload failed.'
+      setErrorMessage(message)
+      toast.error('Upload failed', message)
+    } finally {
+      setUploadingMedia(false)
     }
-    reader.readAsDataURL(file)
   }
 
   async function save(targetStatus: ContentStatus) {

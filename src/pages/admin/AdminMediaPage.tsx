@@ -9,6 +9,7 @@ import {
   type MediaFolder,
 } from '@/context/admin-store'
 import { useAdminToast } from '@/context/admin-toast'
+import { detectMediaFileType, resolveUploadMimeType } from '@/lib/media-upload'
 
 type SortOption = 'newest' | 'oldest' | 'name' | 'size'
 type ViewMode = 'grid' | 'list'
@@ -19,17 +20,15 @@ function formatBytes(bytes: number) {
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`
 }
 
-function detectFileType(file: File): MediaFileType {
-  const mime = file.type.toLowerCase()
-  if (mime.includes('svg')) return 'SVG'
-  if (mime.includes('png')) return 'PNG'
-  if (mime.includes('jpeg') || mime.includes('jpg')) return 'JPEG'
-  if (mime.includes('webp')) return 'WebP'
-  if (mime.includes('gif')) return 'GIF'
-  return 'Image'
+function isSupportedAssetFile(file: File): boolean {
+  const mime = resolveUploadMimeType(file)
+  return mime.startsWith('image/') || mime === 'application/pdf'
 }
 
-function readImageDimensions(file: File): Promise<string> {
+function readAssetDimensions(file: File): Promise<string> {
+  if (resolveUploadMimeType(file) === 'application/pdf') {
+    return Promise.resolve('PDF Document')
+  }
   const objectUrl = URL.createObjectURL(file)
   return new Promise((resolve) => {
     const image = new Image()
@@ -72,8 +71,9 @@ export default function AdminMediaPage() {
   const [copiedId, setCopiedId] = useState<string | null>(null)
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false)
 
-  function getUsageLocations(url: string): string[] {
+  function getUsageLocations(asset: AdminMediaAsset): string[] {
     const locations: string[] = []
+    const url = asset.url
     state.projects.forEach((p) => {
       if (
         p.coverImage === url ||
@@ -103,8 +103,42 @@ export default function AdminMediaPage() {
         locations.push(`Education: ${ed.institution}`)
       }
     })
-    if (url === '/art/portrait-placeholder.svg') {
-      locations.push('Profile: Home & About Portrait')
+    state.skills.forEach((s) => {
+      if (s.icon === url) {
+        locations.push(`Skill: ${s.name}`)
+      }
+    })
+    state.certificates.forEach((c) => {
+      if (c.mediaAssetId === asset.id || c.previewUrl === url) {
+        locations.push(`Certificate: ${c.title}`)
+      }
+    })
+    state.settings.techLogos?.forEach((t) => {
+      if (t.imageUrl === url) {
+        locations.push(`Tech Logo: ${t.name}`)
+      }
+    })
+    if (
+      state.profile.photoMediaId === asset.id ||
+      state.profile.photoUrl === url ||
+      url === '/art/portrait-placeholder.svg'
+    ) {
+      locations.push('Profile: Photo')
+    }
+    if (
+      state.profile.resumeMediaId === asset.id ||
+      state.profile.resumeFileUrl === url
+    ) {
+      locations.push('Profile: Resume PDF')
+    }
+    if (
+      state.settings.logoUrl === url ||
+      state.settings.faviconUrl === url ||
+      state.settings.ogImageUrl === url ||
+      state.settings.lanyardPhotoUrl === url ||
+      state.settings.aboutPhotoUrl === url
+    ) {
+      locations.push('Settings / Branding')
     }
     return locations
   }
@@ -113,25 +147,23 @@ export default function AdminMediaPage() {
     const targetFolder: MediaFolder =
       folderFilter === 'All' ? 'Projects' : folderFilter
     const selectedFiles = Array.from(files)
-    const imageFiles = selectedFiles.filter((file) =>
-      file.type.startsWith('image/'),
-    )
+    const supportedFiles = selectedFiles.filter(isSupportedAssetFile)
     setUploadError(
-      imageFiles.length === selectedFiles.length
+      supportedFiles.length === selectedFiles.length
         ? ''
-        : 'Only image files can be uploaded here.',
+        : 'Only image and PDF files can be uploaded here.',
     )
-    setUploadingCount((count) => count + imageFiles.length)
+    setUploadingCount((count) => count + supportedFiles.length)
     await Promise.all(
-      imageFiles.map(async (file) => {
+      supportedFiles.map(async (file) => {
         try {
-          const dimensions = await readImageDimensions(file)
+          const dimensions = await readAssetDimensions(file)
           const created = await createMediaAsset(
             {
               fileName: file.name,
               url: '',
               folder: targetFolder,
-              fileType: detectFileType(file),
+              fileType: detectMediaFileType(file),
               sizeBytes: file.size,
               dimensions,
             },
@@ -168,14 +200,14 @@ export default function AdminMediaPage() {
     const file = event.target.files?.[0]
     event.target.value = ''
     if (!file || !selected) return
-    if (!file.type.startsWith('image/')) {
-      setUploadError('Only image files can replace a media asset.')
+    if (!isSupportedAssetFile(file)) {
+      setUploadError('Only image or PDF files can replace a media asset.')
       return
     }
 
     setUploadError('')
     try {
-      const dimensions = await readImageDimensions(file)
+      const dimensions = await readAssetDimensions(file)
       await replaceMediaAsset(selected.id, file, dimensions)
     } catch (error) {
       setUploadError(
@@ -218,7 +250,7 @@ export default function AdminMediaPage() {
 
   const selected =
     filtered.find((asset) => asset.id === selectedId) ?? filtered[0] ?? null
-  const selectedUsage = selected ? getUsageLocations(selected.url) : []
+  const selectedUsage = selected ? getUsageLocations(selected) : []
 
   async function handleDeleteSelected() {
     if (!selected) return
@@ -243,12 +275,12 @@ export default function AdminMediaPage() {
           <p className="admin-eyebrow">Content Management</p>
           <h2>Media Library</h2>
           <p className="admin-section-desc">
-            Upload, organize, inspect, and copy URLs for portfolio images and diagrams.
+            Upload, organize, inspect, and copy S3 URLs for portfolio images, diagrams, and PDFs.
           </p>
         </div>
         <div className="admin-header-btns">
           <input
-            accept="image/*"
+            accept="image/*,application/pdf,.pdf"
             aria-label="Upload media files"
             className="sr-only"
             multiple
@@ -276,7 +308,7 @@ export default function AdminMediaPage() {
         onDrop={handleDrop}
       >
         <p>
-          Drag and drop image files here, or{' '}
+          Drag and drop image or PDF files here, or{' '}
           <button
             className="admin-inline-btn"
             onClick={() => uploadInputRef.current?.click()}
@@ -353,6 +385,7 @@ export default function AdminMediaPage() {
               <option value="JPEG">JPEG</option>
               <option value="WebP">WebP</option>
               <option value="GIF">GIF</option>
+              <option value="PDF">PDF</option>
             </select>
 
             <label className="sr-only" htmlFor="admin-media-sort">
@@ -411,7 +444,13 @@ export default function AdminMediaPage() {
                   type="button"
                 >
                   <div className="admin-media-thumb">
-                    <img alt={asset.fileName} src={asset.url} />
+                    {asset.fileType === 'PDF' ? (
+                      <div className="cert-pdf-preview">
+                        <span className="mono-label">PDF</span>
+                      </div>
+                    ) : (
+                      <img alt={asset.fileName} src={asset.url} />
+                    )}
                   </div>
                   <div className="admin-media-caption">
                     <strong>{asset.fileName}</strong>
@@ -450,7 +489,11 @@ export default function AdminMediaPage() {
                     >
                       <td className="admin-thumb-cell">
                         <div className="admin-thumb">
-                          <img alt={asset.fileName} src={asset.url} />
+                          {asset.fileType === 'PDF' ? (
+                            <span className="mono-label">PDF</span>
+                          ) : (
+                            <img alt={asset.fileName} src={asset.url} />
+                          )}
                         </div>
                       </td>
                       <td>
@@ -490,7 +533,22 @@ export default function AdminMediaPage() {
 
           <div className="admin-asset-details-grid">
             <div className="admin-asset-preview">
-              <img alt={selected.fileName} src={selected.url} />
+              {selected.fileType === 'PDF' ? (
+                <div className="cert-pdf-preview">
+                  <span className="mono-label">PDF DOCUMENT</span>
+                  <strong>{selected.fileName}</strong>
+                  <a
+                    className="admin-btn admin-btn--outline admin-btn--sm"
+                    href={selected.url}
+                    rel="noreferrer"
+                    target="_blank"
+                  >
+                    Open PDF ↗
+                  </a>
+                </div>
+              ) : (
+                <img alt={selected.fileName} src={selected.url} />
+              )}
             </div>
 
             <div className="admin-asset-info">
@@ -553,7 +611,7 @@ export default function AdminMediaPage() {
               </div>
 
               <input
-                accept="image/*"
+                accept="image/*,application/pdf,.pdf"
                 aria-label="Replace selected media asset"
                 className="sr-only"
                 onChange={handleReplaceChange}

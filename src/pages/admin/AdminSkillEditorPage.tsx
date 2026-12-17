@@ -13,6 +13,7 @@ import {
   type SkillExperienceLevel,
 } from '@/context/admin-store'
 import { useAdminToast } from '@/context/admin-toast'
+import { detectMediaFileType } from '@/lib/media-upload'
 
 type SkillForm = {
   name: string
@@ -63,7 +64,8 @@ export default function AdminSkillEditorPage({
   const params = useParams()
   const id = modalMode ? recordId ?? undefined : params.id
   const navigate = useNavigate()
-  const { state, createSkill, updateSkill, deleteSkill } = useAdminStore()
+  const { state, createSkill, updateSkill, deleteSkill, createMediaAsset } =
+    useAdminStore()
   const toast = useAdminToast()
 
   const existing = id ? state.skills.find((s) => s.id === id) : undefined
@@ -88,26 +90,47 @@ export default function AdminSkillEditorPage({
   const [errorMessage, setErrorMessage] = useState('')
   const [savedNotice, setSavedNotice] = useState('')
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false)
+  const [uploadingMedia, setUploadingMedia] = useState(false)
   const [submittingAction, setSubmittingAction] = useState<
     null | 'hide' | 'show' | 'delete'
   >(null)
 
-  const isBusy = submittingAction !== null
+  const isBusy = submittingAction !== null || uploadingMedia
 
   useEffect(() => {
     onSubmittingChange?.(isBusy)
   }, [isBusy, onSubmittingChange])
 
-  function handleIconUpload(event: ChangeEvent<HTMLInputElement>) {
+  async function handleIconUpload(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
+    event.target.value = ''
     if (!file) return
-    const reader = new FileReader()
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        setForm((prev) => ({ ...prev, icon: reader.result as string }))
-      }
+
+    setErrorMessage('')
+    setSavedNotice('')
+    setUploadingMedia(true)
+    try {
+      const uploaded = await createMediaAsset(
+        {
+          fileName: file.name,
+          url: '',
+          folder: 'Skills',
+          fileType: detectMediaFileType(file),
+          sizeBytes: file.size,
+          dimensions: 'Skill Icon',
+        },
+        file,
+      )
+      setForm((prev) => ({ ...prev, icon: uploaded.url }))
+      toast.success('Skill icon uploaded', 'Saved to S3 media storage.')
+    } catch (error: unknown) {
+      const message =
+        error instanceof Error ? error.message : 'Skill icon upload failed.'
+      setErrorMessage(message)
+      toast.error('Upload failed', message)
+    } finally {
+      setUploadingMedia(false)
     }
-    reader.readAsDataURL(file)
   }
 
   async function save(visibleOverride?: boolean) {

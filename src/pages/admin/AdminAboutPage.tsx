@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom'
 import AdminSubmitButton from '@/components/admin/admin-submit-button'
 import { useAdminStore } from '@/context/admin-store'
 import { useAdminToast } from '@/context/admin-toast'
+import { detectMediaFileType } from '@/lib/media-upload'
 import {
   DEFAULT_ABOUT_CONTENT,
   type AboutPageContent,
@@ -24,51 +25,43 @@ export default function AdminAboutPage() {
   }))
   const [saved, setSaved] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [uploadingPhoto, setUploadingPhoto] = useState(false)
   const [uploadError, setUploadError] = useState('')
   const [saveError, setSaveError] = useState('')
 
-  function handleAboutPhotoUpload(event: ChangeEvent<HTMLInputElement>) {
+  async function handleAboutPhotoUpload(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
+    event.target.value = ''
     if (!file) return
-    const reader = new FileReader()
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        const url = reader.result
-        setUploadError('')
-        void createMediaAsset({
+
+    setUploadError('')
+    setUploadingPhoto(true)
+    try {
+      const created = await createMediaAsset(
+        {
           fileName: file.name,
-          url,
+          url: '',
           folder: 'Profile',
-          fileType: file.type.includes('svg')
-            ? 'SVG'
-            : file.type.includes('png')
-              ? 'PNG'
-              : file.type.includes('webp')
-                ? 'WebP'
-                : file.type.includes('gif')
-                  ? 'GIF'
-                  : file.type.includes('jpeg')
-                    ? 'JPEG'
-                    : 'Image',
+          fileType: detectMediaFileType(file),
           sizeBytes: file.size,
           dimensions: 'Profile Photo',
-        }, file)
-          .then((created) => {
-            setContent((prev) => ({
-              ...prev,
-              aboutPhotoUrl: created.url,
-            }))
-            setSaved(false)
-          })
-          .catch((error: unknown) => {
-            setUploadError(
-              error instanceof Error ? error.message : 'Photo upload failed.',
-            )
-          })
-      }
+        },
+        file,
+      )
+      setContent((prev) => ({
+        ...prev,
+        aboutPhotoUrl: created.url,
+      }))
+      setSaved(false)
+      toast.success('About photo uploaded', 'Saved to S3 media storage.')
+    } catch (error: unknown) {
+      const message =
+        error instanceof Error ? error.message : 'Photo upload failed.'
+      setUploadError(message)
+      toast.error('Upload failed', message)
+    } finally {
+      setUploadingPhoto(false)
     }
-    reader.readAsDataURL(file)
-    event.target.value = ''
   }
 
   async function handleSave(event: FormEvent) {
@@ -522,7 +515,8 @@ export default function AdminAboutPage() {
 
         <div className="admin-form-actions">
           <AdminSubmitButton
-            idleLabel="Save About Page"
+            disabled={uploadingPhoto}
+            idleLabel={uploadingPhoto ? 'Uploading photo...' : 'Save About Page'}
             isSubmitting={saving}
             loadingLabel="Saving..."
             type="submit"
