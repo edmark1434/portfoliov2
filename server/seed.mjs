@@ -1,24 +1,10 @@
-import crypto from 'node:crypto'
 import pg from 'pg'
 import { env } from './config/env.mjs'
 
 const { Client } = pg
 
-function hashPassword(plainPassword) {
-  const salt = crypto.randomBytes(16).toString('hex')
-  const derivedKey = crypto.scryptSync(plainPassword, salt, 64).toString('hex')
-  return `scrypt:${salt}:${derivedKey}`
-}
-
-function hashToken(rawToken) {
-  return crypto.createHash('sha256').update(rawToken).digest('hex')
-}
-
 // Deterministic UUIDs so the seeder is safely idempotent (ON CONFLICT DO NOTHING)
 const IDS = {
-  adminUser: '11111111-1111-4111-8111-111111111101',
-  session: '11111111-1111-4111-8111-111111111102',
-  auditLogin: '11111111-1111-4111-8111-111111111103',
   auditProject: '11111111-1111-4111-8111-111111111104',
 
   mediaPortrait: '22222222-2222-4222-8222-222222222201',
@@ -75,64 +61,28 @@ async function seed() {
   try {
     await client.query('BEGIN')
 
-    // 1. admin_users
-    const seedPassword =
-      process.env.SEED_ADMIN_PASSWORD || crypto.randomBytes(18).toString('base64url')
-    const passwordHash = hashPassword(seedPassword)
-    await client.query(
-      `INSERT INTO admin_users (id, username, email, password_hash, full_name, is_active, last_login_at)
-       VALUES ($1, $2, $3, $4, $5, true, NOW())
-       ON CONFLICT (id) DO NOTHING`,
-      [
-        IDS.adminUser,
-        'edmark',
-        'edmark@example.com',
-        passwordHash,
-        'Edmark Talingting',
-      ],
-    )
-
-    // 2. media_assets
+    // 1. media_assets
     await client.query(
       `INSERT INTO media_assets (id, file_name, storage_key, file_url, mime_type, file_size, width, height, alt_text, folder, uploaded_by)
        VALUES
-         ($1, 'portrait-placeholder.svg', 'profile/portrait-placeholder.svg', '/art/portrait-placeholder.svg', 'image/svg+xml', 4820, 800, 1000, 'Portrait of Edmark Talingting', 'profile', $4),
-         ($2, 'project-one.svg', 'projects/project-one.svg', '/art/project-one.svg', 'image/svg+xml', 6140, 1200, 750, 'Ensemble platform overview graphic', 'projects', $4),
-         ($3, 'project-three.svg', 'labs/project-three.svg', '/art/project-three.svg', 'image/svg+xml', 5830, 1200, 750, 'VLAN and Routing network topology diagram', 'labs', $4)
+         ($1, 'portrait-placeholder.svg', 'profile/portrait-placeholder.svg', '/art/portrait-placeholder.svg', 'image/svg+xml', 4820, 800, 1000, 'Portrait of Edmark Talingting', 'profile', NULL),
+         ($2, 'project-one.svg', 'projects/project-one.svg', '/art/project-one.svg', 'image/svg+xml', 6140, 1200, 750, 'Ensemble platform overview graphic', 'projects', NULL),
+         ($3, 'project-three.svg', 'labs/project-three.svg', '/art/project-three.svg', 'image/svg+xml', 5830, 1200, 750, 'VLAN and Routing network topology diagram', 'labs', NULL)
        ON CONFLICT (id) DO NOTHING`,
       [
         IDS.mediaPortrait,
         IDS.mediaProjectCover,
         IDS.mediaLabDiagram,
-        IDS.adminUser,
       ],
     )
 
-    // Attach avatar_media_id to admin_users
-    await client.query(
-      `UPDATE admin_users SET avatar_media_id = $1 WHERE id = $2 AND avatar_media_id IS NULL`,
-      [IDS.mediaPortrait, IDS.adminUser],
-    )
-
-    // 3. admin_sessions
-    const sessionTokenHash = hashToken(
-      `seed-session-${crypto.randomBytes(16).toString('hex')}`,
-    )
-    await client.query(
-      `INSERT INTO admin_sessions (id, admin_user_id, session_token_hash, ip_address, user_agent, expires_at)
-       VALUES ($1, $2, $3, '127.0.0.1', 'Portfolio Seed Script', NOW() + INTERVAL '7 days')
-       ON CONFLICT (id) DO NOTHING`,
-      [IDS.session, IDS.adminUser, sessionTokenHash],
-    )
-
-    // 4. audit_logs
+    // 2. audit_logs
     await client.query(
       `INSERT INTO audit_logs (id, admin_user_id, action, entity_type, entity_id, description, ip_address)
        VALUES
-         ($1, $3, 'LOGIN', 'admin_users', $3, 'Initial seeded admin login event', '127.0.0.1'),
-         ($2, $3, 'CREATE_PROJECT', 'projects', $4, 'Seeded Ensemble capstone project', '127.0.0.1')
+         ($1, NULL, 'CREATE_PROJECT', 'projects', $2, 'Seeded Ensemble capstone project', '127.0.0.1')
        ON CONFLICT (id) DO NOTHING`,
-      [IDS.auditLogin, IDS.auditProject, IDS.adminUser, IDS.projectEnsemble],
+      [IDS.auditProject, IDS.projectEnsemble],
     )
 
     // 5. profile
@@ -177,9 +127,9 @@ async function seed() {
     for (const [key, value, description] of settingsSeed) {
       await client.query(
         `INSERT INTO website_settings (setting_key, setting_value, description, updated_by)
-         VALUES ($1, $2::jsonb, $3, $4)
+         VALUES ($1, $2::jsonb, $3, NULL)
          ON CONFLICT (setting_key) DO NOTHING`,
-        [key, value, description, IDS.adminUser],
+        [key, value, description],
       )
     }
 
@@ -373,8 +323,8 @@ async function seed() {
        VALUES (
          $1, 'How I Configured My First VLAN Lab', 'how-i-configured-my-first-vlan-lab',
          'Breaking a flat network into segmented VLANs and fixing the switchport mistake that blocked inter-VLAN pings.',
-         $4,
-         $2, 'Networking', $3,
+         $3,
+         $2, 'Networking', NULL,
          'How I Configured My First VLAN Lab — Edmark',
          'Step-by-step notes on configuring VLANs, 802.1Q trunks, and router-on-a-stick routing.',
          true, 'published', NOW()
@@ -383,7 +333,6 @@ async function seed() {
       [
         IDS.articleVlan,
         IDS.mediaLabDiagram,
-        IDS.adminUser,
         '## Why Segment a Network?\n\nSplitting a flat LAN into VLAN 10, 20, and 30 improved isolation and address planning.\n\n## Key Takeaway\n\nAlways check `show interfaces trunk` first.',
       ],
     )
@@ -423,9 +372,9 @@ async function seed() {
     // 23. certificates media & sample credentials
     await client.query(
       `INSERT INTO media_assets (id, file_name, storage_key, file_url, mime_type, file_size, width, height, alt_text, folder, uploaded_by)
-       VALUES ($1, 'certificate-default.svg', 'certificates/certificate-default.svg', '/art/certificate-default.svg', 'image/svg+xml', 2480, 960, 640, 'Certificate preview graphic', 'certificates', $2)
+       VALUES ($1, 'certificate-default.svg', 'certificates/certificate-default.svg', '/art/certificate-default.svg', 'image/svg+xml', 2480, 960, 640, 'Certificate preview graphic', 'certificates', NULL)
        ON CONFLICT (id) DO NOTHING`,
-      [IDS.mediaCertDefault, IDS.adminUser],
+      [IDS.mediaCertDefault],
     )
 
     await client.query(
@@ -469,7 +418,7 @@ async function seed() {
     )
 
     await client.query('COMMIT')
-    console.log('Seeded all 23 Portfolio CMS tables successfully.')
+    console.log('Seeded public portfolio tables successfully (create admin users directly in PostgreSQL).')
   } catch (error) {
     await client.query('ROLLBACK')
     console.error('Database seeding failed:', error)

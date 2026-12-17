@@ -1,131 +1,274 @@
 'use client'
 
-import { useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { Eye, EyeOff } from 'lucide-react'
+import { useAdminAuth, type AdminAuthUser } from '@/context/admin-auth'
+import { apiRequest } from '@/lib/api'
 
 type SecurityEvent = {
   id: string
-  event: string
-  context: string
+  action: string
+  entityType: string
+  description: string
+  ipAddress: string
   timestamp: string
-  status: 'Verified' | 'Updated' | 'Revoked'
 }
 
 type SessionItem = {
   id: string
-  device: string
-  location: string
-  lastActive: string
+  ipAddress: string
+  userAgent: string
+  createdAt: string
+  expiresAt: string
   current: boolean
 }
 
-const initialSessions: SessionItem[] = [
-  {
-    id: 'sess-current',
-    device: 'Windows · Current Browser',
-    location: 'Cebu, Philippines',
-    lastActive: 'Active now',
-    current: true,
-  },
-  {
-    id: 'sess-mobile',
-    device: 'Mobile Browser · Recent Session',
-    location: 'Cebu, Philippines',
-    lastActive: 'Yesterday · 20:14',
-    current: false,
-  },
-]
-
-const initialSecurityEvents: SecurityEvent[] = [
-  {
-    id: 'sec-1',
-    event: 'Admin workspace opened',
-    context: 'Windows · Current Browser',
-    timestamp: 'Today · 18:05',
-    status: 'Verified',
-  },
-  {
-    id: 'sec-2',
-    event: 'Session policy verified',
-    context: 'HttpOnly · SameSite=Strict policy',
-    timestamp: 'Yesterday · 20:10',
-    status: 'Verified',
-  },
-  {
-    id: 'sec-3',
-    event: 'Contact form spam filter active',
-    context: 'Honeypot + submit timing check',
-    timestamp: 'Nov 30 · 15:40',
-    status: 'Verified',
-  },
-]
-
 const securityArchitectureChecklist = [
+  {
+    control: 'HttpOnly & SameSite=Strict session cookies',
+    detail: 'Session tokens are SHA-256 hashed in PostgreSQL admin_sessions and never exposed to JS.',
+    state: 'Active',
+  },
+  {
+    control: 'Central API auth & CSRF origin middleware',
+    detail: 'All /api/admin/* and mutating CMS endpoints enforce session authentication and same-origin checks.',
+    state: 'Active',
+  },
+  {
+    control: 'Scrypt password hashing & login rate limiting',
+    detail: 'Passwords use per-user salted scrypt with timingSafeEqual comparison and 5-attempt lockout.',
+    state: 'Active',
+  },
   {
     control: 'No admin credentials in frontend code',
     detail: 'Zero hardcoded passwords, API keys, or secrets in client bundles.',
     state: 'Active',
   },
-  {
-    control: 'Confirmation before destructive actions',
-    detail: 'Explicit confirmation prompts on delete across Projects, Experience, Education, Skills, Labs, Blog, Media, and Messages.',
-    state: 'Active',
-  },
-  {
-    control: 'Admin authentication & protected routes',
-    detail: 'Connect backend session/JWT middleware to guard /api/admin/* and /admin/* in production.',
-    state: 'Backend Ready',
-  },
-  {
-    control: 'Password hashing, rate limiting & CSRF',
-    detail: 'Enforce Argon2id/bcrypt hashing, login rate limits, server-side/upload validation, and HttpOnly Secure cookies on the server.',
-    state: 'Backend Ready',
-  },
 ]
 
-function nowLabel() {
-  const now = new Date()
-  const hh = String(now.getHours()).padStart(2, '0')
-  const mm = String(now.getMinutes()).padStart(2, '0')
-  return `Just now · ${hh}:${mm}`
+function PasswordField({
+  label,
+  value,
+  onChange,
+  placeholder,
+  autoComplete,
+  visible,
+  onToggleVisible,
+}: {
+  label: string
+  value: string
+  onChange: (next: string) => void
+  placeholder: string
+  autoComplete: string
+  visible: boolean
+  onToggleVisible: () => void
+}) {
+  return (
+    <label className="admin-field">
+      <span>{label}</span>
+      <div className="admin-password-wrap">
+        <input
+          autoComplete={autoComplete}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder={placeholder}
+          type={visible ? 'text' : 'password'}
+          value={value}
+        />
+        <button
+          aria-label={visible ? `Hide ${label.toLowerCase()}` : `Show ${label.toLowerCase()}`}
+          className="admin-password-toggle"
+          onClick={onToggleVisible}
+          type="button"
+        >
+          {visible ? (
+            <EyeOff aria-hidden="true" size={16} />
+          ) : (
+            <Eye aria-hidden="true" size={16} />
+          )}
+        </button>
+      </div>
+    </label>
+  )
+}
+
+function UsernameSettingsForm({
+  user,
+  onUserUpdated,
+  onOverviewRefresh,
+}: {
+  user: AdminAuthUser | null
+  onUserUpdated: (nextUser: AdminAuthUser) => void
+  onOverviewRefresh: () => Promise<void>
+}) {
+  const [usernameInput, setUsernameInput] = useState(user?.username || '')
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false)
+  const [error, setError] = useState('')
+  const [success, setSuccess] = useState('')
+  const [saving, setSaving] = useState(false)
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setError('')
+    setSuccess('')
+
+    const trimmed = usernameInput.trim()
+    if (trimmed.length < 3 || trimmed.length > 50) {
+      setError('Username must be between 3 and 50 characters.')
+      return
+    }
+    if (!/^[a-zA-Z0-9._-]+$/.test(trimmed)) {
+      setError(
+        'Username may only contain letters, numbers, dots, underscores, and hyphens.',
+      )
+      return
+    }
+    if (!confirmPassword) {
+      setError('Enter your current password to confirm the username update.')
+      return
+    }
+
+    setSaving(true)
+    const res = await apiRequest<{
+      ok: boolean
+      unchanged?: boolean
+      user: AdminAuthUser
+    }>('/api/admin/auth/update-account', {
+      method: 'POST',
+      body: JSON.stringify({
+        username: trimmed,
+        currentPassword: confirmPassword,
+      }),
+    })
+    setSaving(false)
+
+    if (!res.ok || !res.data?.user) {
+      setError(res.ok ? 'Could not update username.' : res.error || 'Could not update username.')
+      return
+    }
+
+    onUserUpdated(res.data.user)
+    setUsernameInput(res.data.user.username)
+    setConfirmPassword('')
+    setSuccess(
+      res.data.unchanged
+        ? `Username remains "${res.data.user.username}".`
+        : `Username updated to "${res.data.user.username}".`,
+    )
+    await onOverviewRefresh()
+  }
+
+  return (
+    <form
+      className="admin-card admin-panel admin-form"
+      onSubmit={handleSubmit}
+    >
+      <p className="admin-eyebrow">Account · Admin Username</p>
+
+      <div className="admin-account-summary">
+        <div className="admin-account-summary-item">
+          <small>Current Username</small>
+          <strong>{user?.username || '—'}</strong>
+        </div>
+        {user?.email && (
+          <div className="admin-account-summary-item">
+            <small>Account Email</small>
+            <strong>{user.email}</strong>
+          </div>
+        )}
+      </div>
+
+      <div className="admin-form-grid">
+        <label className="admin-field">
+          <span>Username</span>
+          <input
+            autoComplete="username"
+            onChange={(e) => setUsernameInput(e.target.value)}
+            placeholder="Enter new username"
+            type="text"
+            value={usernameInput}
+          />
+        </label>
+
+        <PasswordField
+          autoComplete="current-password"
+          label="Confirm with Current Password"
+          onChange={setConfirmPassword}
+          onToggleVisible={() => setShowConfirmPassword((prev) => !prev)}
+          placeholder="Enter current password"
+          value={confirmPassword}
+          visible={showConfirmPassword}
+        />
+      </div>
+
+      <span className="admin-mono-meta">
+        Allowed: 3–50 characters · letters, numbers, dots (.), underscores (_), hyphens (-)
+      </span>
+
+      {error && (
+        <div className="admin-alert-banner" role="alert">
+          {error}
+        </div>
+      )}
+
+      {success && (
+        <div className="admin-saved-banner" role="status">
+          {success}
+        </div>
+      )}
+
+      <div className="admin-form-actions">
+        <button className="admin-btn" disabled={saving} type="submit">
+          {saving ? 'Updating…' : 'Update Username'}
+        </button>
+      </div>
+    </form>
+  )
 }
 
 export default function AdminSecurityPage() {
   const navigate = useNavigate()
+  const { logout, turnstile, updateUser, user } = useAdminAuth()
 
   const [currentPassword, setCurrentPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
+  const [showCurrentPassword, setShowCurrentPassword] = useState(false)
+  const [showNewPassword, setShowNewPassword] = useState(false)
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const [passwordError, setPasswordError] = useState('')
   const [passwordSuccess, setPasswordSuccess] = useState('')
+  const [updatingPassword, setUpdatingPassword] = useState(false)
 
-  const [secureSessionEnabled, setSecureSessionEnabled] = useState(true)
-  const [sessionTimeout, setSessionTimeout] = useState('2h')
-  const [twoFactorEnabled, setTwoFactorEnabled] = useState(false)
-  const [rateLimitEnabled, setRateLimitEnabled] = useState(true)
-
-  const [sessions, setSessions] = useState<SessionItem[]>(initialSessions)
-  const [events, setEvents] = useState<SecurityEvent[]>(initialSecurityEvents)
+  const [sessions, setSessions] = useState<SessionItem[]>([])
+  const [events, setEvents] = useState<SecurityEvent[]>([])
+  const [loadingOverview, setLoadingOverview] = useState(true)
   const [sessionNotice, setSessionNotice] = useState('')
 
-  function pushEvent(
-    event: string,
-    context: string,
-    status: SecurityEvent['status'],
-  ) {
-    setEvents((prev) => [
-      {
-        id: `sec-${Date.now()}`,
-        event,
-        context,
-        timestamp: nowLabel(),
-        status,
-      },
-      ...prev,
-    ])
-  }
+  const loadSecurityOverview = useCallback(async () => {
+    setLoadingOverview(true)
+    const res = await apiRequest<{
+      sessions: SessionItem[]
+      events: SecurityEvent[]
+    }>('/api/admin/security/overview', {
+      cache: 'no-store',
+    })
+    setLoadingOverview(false)
+    if (res.ok && res.data) {
+      setSessions(res.data.sessions || [])
+      setEvents(res.data.events || [])
+    }
+  }, [])
 
-  function handlePasswordSubmit(event: FormEvent<HTMLFormElement>) {
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      void loadSecurityOverview()
+    }, 0)
+    return () => window.clearTimeout(timer)
+  }, [loadSecurityOverview])
+
+  async function handlePasswordSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setPasswordError('')
     setPasswordSuccess('')
@@ -138,7 +281,11 @@ export default function AdminSecurityPage() {
       setPasswordError('New password must be at least 12 characters long.')
       return
     }
-    if (!/[A-Z]/.test(newPassword) || !/[a-z]/.test(newPassword) || !/[0-9]/.test(newPassword)) {
+    if (
+      !/[A-Z]/.test(newPassword) ||
+      !/[a-z]/.test(newPassword) ||
+      !/[0-9]/.test(newPassword)
+    ) {
       setPasswordError(
         'Include uppercase, lowercase, and at least one number in your new password.',
       )
@@ -149,41 +296,55 @@ export default function AdminSecurityPage() {
       return
     }
 
+    setUpdatingPassword(true)
+    const res = await apiRequest<{
+      ok: boolean
+      revokedOtherSessions?: number
+    }>('/api/admin/auth/change-password', {
+      method: 'POST',
+      body: JSON.stringify({ currentPassword, newPassword }),
+    })
+    setUpdatingPassword(false)
+
+    if (!res.ok) {
+      setPasswordError(res.error || 'Could not update password.')
+      return
+    }
+
     setCurrentPassword('')
     setNewPassword('')
     setConfirmPassword('')
+    const revoked = res.data?.revokedOtherSessions ?? 0
     setPasswordSuccess(
-      'Password policy validated. Connect your backend /api/admin/password endpoint to persist hashed updates.',
+      revoked > 0
+        ? `Password updated and ${revoked} other session(s) signed out.`
+        : 'Password updated cleanly.',
     )
-    pushEvent(
-      'Password update requested',
-      'Validated against 12+ character policy',
-      'Updated',
-    )
+    await loadSecurityOverview()
   }
 
-  function handleRevokeOtherSessions() {
-    const otherCount = sessions.filter((s) => !s.current).length
-    if (otherCount === 0) {
-      setSessionNotice('No other active sessions to log out.')
+  async function handleRevokeOtherSessions() {
+    setSessionNotice('')
+    const res = await apiRequest<{ ok: boolean; revokedCount: number }>(
+      '/api/admin/auth/revoke-other-sessions',
+      { method: 'POST' },
+    )
+    if (!res.ok) {
+      setSessionNotice(res.error || 'Failed to revoke other sessions.')
       return
     }
-    setSessions((prev) => prev.filter((s) => s.current))
-    setSessionNotice(`Logged out ${otherCount} other session(s).`)
-    pushEvent(
-      'Logged out other sessions',
-      `Revoked ${otherCount} active session(s)`,
-      'Revoked',
+    const count = res.data?.revokedCount ?? 0
+    setSessionNotice(
+      count === 0
+        ? 'No other active sessions to log out.'
+        : `Logged out ${count} other active session(s).`,
     )
+    await loadSecurityOverview()
   }
 
-  function handleToggle2FA(checked: boolean) {
-    setTwoFactorEnabled(checked)
-    pushEvent(
-      checked ? 'Two-factor authentication enabled' : 'Two-factor authentication disabled',
-      'TOTP authenticator app setting',
-      'Updated',
-    )
+  async function handleSecureLogout() {
+    await logout()
+    navigate('/admin/login', { replace: true })
   }
 
   return (
@@ -193,13 +354,21 @@ export default function AdminSecurityPage() {
           <p className="admin-eyebrow">Configuration</p>
           <h2>Security</h2>
           <p className="admin-section-desc">
-            Protect your admin workspace with strong passwords, session controls,
-            optional 2FA, and audit visibility.
+            Manage username, password credentials, active database sessions, and audit logs for{' '}
+            <strong>{user?.username || 'admin'}</strong>.
           </p>
         </div>
       </div>
 
-      {/* ACCOUNT */}
+      {/* ACCOUNT IDENTITY */}
+      <UsernameSettingsForm
+        key={user?.username || 'admin-username'}
+        onOverviewRefresh={loadSecurityOverview}
+        onUserUpdated={updateUser}
+        user={user}
+      />
+
+      {/* CHANGE PASSWORD */}
       <form
         className="admin-card admin-panel admin-form"
         onSubmit={handlePasswordSubmit}
@@ -207,43 +376,40 @@ export default function AdminSecurityPage() {
         <p className="admin-eyebrow">Account · Change Password</p>
 
         <div className="admin-form-grid">
-          <label className="admin-field">
-            <span>Current Password</span>
-            <input
-              autoComplete="current-password"
-              onChange={(e) => setCurrentPassword(e.target.value)}
-              placeholder="Enter current password"
-              type="password"
-              value={currentPassword}
-            />
-          </label>
+          <PasswordField
+            autoComplete="current-password"
+            label="Current Password"
+            onChange={setCurrentPassword}
+            onToggleVisible={() => setShowCurrentPassword((prev) => !prev)}
+            placeholder="Enter current password"
+            value={currentPassword}
+            visible={showCurrentPassword}
+          />
           <div />
 
-          <label className="admin-field">
-            <span>New Password</span>
-            <input
-              autoComplete="new-password"
-              onChange={(e) => setNewPassword(e.target.value)}
-              placeholder="Minimum 12 characters"
-              type="password"
-              value={newPassword}
-            />
-          </label>
+          <PasswordField
+            autoComplete="new-password"
+            label="New Password"
+            onChange={setNewPassword}
+            onToggleVisible={() => setShowNewPassword((prev) => !prev)}
+            placeholder="Minimum 12 characters"
+            value={newPassword}
+            visible={showNewPassword}
+          />
 
-          <label className="admin-field">
-            <span>Confirm Password</span>
-            <input
-              autoComplete="new-password"
-              onChange={(e) => setConfirmPassword(e.target.value)}
-              placeholder="Re-enter new password"
-              type="password"
-              value={confirmPassword}
-            />
-          </label>
+          <PasswordField
+            autoComplete="new-password"
+            label="Confirm Password"
+            onChange={setConfirmPassword}
+            onToggleVisible={() => setShowConfirmPassword((prev) => !prev)}
+            placeholder="Re-enter new password"
+            value={confirmPassword}
+            visible={showConfirmPassword}
+          />
         </div>
 
         <span className="admin-mono-meta">
-          Policy: 12+ characters · uppercase · lowercase · number · hashed server-side (Argon2id / bcrypt)
+          Policy: 12+ characters · uppercase · lowercase · number · hashed server-side (scrypt)
         </span>
 
         {passwordError && (
@@ -259,88 +425,15 @@ export default function AdminSecurityPage() {
         )}
 
         <div className="admin-form-actions">
-          <button className="admin-btn" type="submit">
-            Update Password
+          <button
+            className="admin-btn"
+            disabled={updatingPassword}
+            type="submit"
+          >
+            {updatingPassword ? 'Updating…' : 'Update Password'}
           </button>
         </div>
       </form>
-
-      {/* AUTHENTICATION */}
-      <section className="admin-card admin-panel admin-form">
-        <p className="admin-eyebrow">Authentication</p>
-
-        <label className="admin-checkbox-row">
-          <input
-            checked={secureSessionEnabled}
-            onChange={(e) => {
-              setSecureSessionEnabled(e.target.checked)
-              pushEvent(
-                'Secure session policy updated',
-                e.target.checked ? 'Enabled strict cookie flags' : 'Disabled',
-                'Updated',
-              )
-            }}
-            type="checkbox"
-          />
-          <span>
-            Secure session management (HttpOnly, Secure, SameSite=Strict cookies & CSRF token)
-          </span>
-        </label>
-
-        <label className="admin-checkbox-row">
-          <input
-            checked={rateLimitEnabled}
-            onChange={(e) => {
-              setRateLimitEnabled(e.target.checked)
-              pushEvent(
-                'Login rate limiting updated',
-                e.target.checked ? '5 attempts per 15 min' : 'Disabled',
-                'Updated',
-              )
-            }}
-            type="checkbox"
-          />
-          <span>Login rate limiting & brute-force attempt lockout (5 attempts / 15 min)</span>
-        </label>
-
-        <label className="admin-checkbox-row">
-          <input
-            checked={twoFactorEnabled}
-            onChange={(e) => handleToggle2FA(e.target.checked)}
-            type="checkbox"
-          />
-          <span>Two-factor authentication (optional TOTP authenticator app)</span>
-        </label>
-
-        {twoFactorEnabled && (
-          <div className="admin-saved-banner" role="status">
-            2FA is enabled in your preferences. Connect your backend TOTP secret
-            generator to pair an authenticator app and store encrypted recovery codes.
-          </div>
-        )}
-
-        <div className="admin-form-grid">
-          <label className="admin-field">
-            <span>Session Expiration</span>
-            <select
-              onChange={(e) => {
-                setSessionTimeout(e.target.value)
-                pushEvent(
-                  'Session expiration updated',
-                  `Timeout set to ${e.target.value}`,
-                  'Updated',
-                )
-              }}
-              value={sessionTimeout}
-            >
-              <option value="30m">30 minutes</option>
-              <option value="2h">2 hours</option>
-              <option value="8h">8 hours</option>
-              <option value="24h">24 hours</option>
-            </select>
-          </label>
-        </div>
-      </section>
 
       {/* SESSIONS */}
       <section className="admin-card admin-panel">
@@ -359,7 +452,7 @@ export default function AdminSecurityPage() {
             </button>
             <button
               className="admin-btn admin-btn--outline"
-              onClick={() => navigate('/')}
+              onClick={handleSecureLogout}
               type="button"
             >
               Secure Logout
@@ -373,24 +466,33 @@ export default function AdminSecurityPage() {
           </p>
         )}
 
-        <ul className="admin-activity-list">
-          {sessions.map((session) => (
-            <li className="admin-activity-row" key={session.id}>
-              <div>
-                <strong>
-                  {session.current ? 'Current Session — ' : ''}
-                  {session.device}
-                </strong>
-                <span>{session.location}</span>
-              </div>
-              <span
-                className={`admin-status ${session.current ? 'admin-status--published' : 'admin-status--archived'}`}
-              >
-                {session.lastActive}
-              </span>
-            </li>
-          ))}
-        </ul>
+        {loadingOverview ? (
+          <p className="admin-mono-meta">Loading active sessions…</p>
+        ) : sessions.length === 0 ? (
+          <p className="admin-mono-meta">No database sessions found.</p>
+        ) : (
+          <ul className="admin-activity-list">
+            {sessions.map((session) => (
+              <li className="admin-activity-row" key={session.id}>
+                <div>
+                  <strong>
+                    {session.current ? 'Current Session — ' : ''}
+                    {session.userAgent}
+                  </strong>
+                  <span>
+                    IP: {session.ipAddress} · Signed in {session.createdAt} · Expires{' '}
+                    {session.expiresAt}
+                  </span>
+                </div>
+                <span
+                  className={`admin-status ${session.current ? 'admin-status--published' : 'admin-status--archived'}`}
+                >
+                  {session.current ? 'Active now' : 'Active'}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
 
       {/* ACTIVITY */}
@@ -403,22 +505,30 @@ export default function AdminSecurityPage() {
           <span className="admin-mono-meta">{events.length} events</span>
         </div>
 
-        <ul className="admin-activity-list">
-          {events.map((item) => (
-            <li className="admin-activity-row" key={item.id}>
-              <div>
-                <strong>{item.event}</strong>
-                <span>{item.context}</span>
-              </div>
-              <div className="admin-filter-row">
-                <span className="admin-mono-meta">{item.timestamp}</span>
-                <span className="admin-status admin-status--published">
-                  {item.status}
-                </span>
-              </div>
-            </li>
-          ))}
-        </ul>
+        {loadingOverview ? (
+          <p className="admin-mono-meta">Loading audit log…</p>
+        ) : events.length === 0 ? (
+          <p className="admin-mono-meta">No recorded security events yet.</p>
+        ) : (
+          <ul className="admin-activity-list">
+            {events.map((item) => (
+              <li className="admin-activity-row" key={item.id}>
+                <div>
+                  <strong>{item.action}</strong>
+                  <span>
+                    {item.description || item.entityType} · IP {item.ipAddress}
+                  </span>
+                </div>
+                <div className="admin-filter-row">
+                  <span className="admin-mono-meta">{item.timestamp}</span>
+                  <span className="admin-status admin-status--published">
+                    Logged
+                  </span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
 
       {/* PRODUCTION SECURITY CHECKLIST */}
@@ -426,20 +536,31 @@ export default function AdminSecurityPage() {
         <div className="admin-panel-header">
           <div>
             <p className="admin-eyebrow">Security Architecture</p>
-            <h3 className="admin-panel-title">Hardening checklist</h3>
+            <h3 className="admin-panel-title">Active protection controls</h3>
           </div>
         </div>
 
         <ul className="admin-activity-list">
+          <li className="admin-activity-row">
+            <div>
+              <strong>Cloudflare Turnstile bot verification (Admin Auth)</strong>
+              <span>
+                Protects POST /api/admin/auth/login with explicit Turnstile widget and server-side Siteverify.
+              </span>
+            </div>
+            <span
+              className={`admin-status ${turnstile.enabled ? 'admin-status--published' : 'admin-status--draft'}`}
+            >
+              {turnstile.enabled ? 'Active' : 'Configure Keys'}
+            </span>
+          </li>
           {securityArchitectureChecklist.map((item) => (
             <li className="admin-activity-row" key={item.control}>
               <div>
                 <strong>{item.control}</strong>
                 <span>{item.detail}</span>
               </div>
-              <span
-                className={`admin-status ${item.state === 'Active' ? 'admin-status--published' : 'admin-status--draft'}`}
-              >
+              <span className="admin-status admin-status--published">
                 {item.state}
               </span>
             </li>

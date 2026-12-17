@@ -7,10 +7,7 @@ import {
   verifyUploadedMedia,
 } from '../config/s3.mjs'
 import * as mediaModel from '../models/media.model.mjs'
-import {
-  isAdminAuthorized,
-  validateCertificateMediaUpload,
-} from '../utils/certificate-validation.mjs'
+import { validateCertificateMediaUpload } from '../utils/certificate-validation.mjs'
 import { isUuid, readJsonBody, sendJson } from '../utils/http.mjs'
 import {
   isValidMediaStorageKey,
@@ -55,7 +52,7 @@ export async function getProfilePhotoHandler(_req, res, params) {
 }
 
 export async function createMediaUploadUrlHandler(req, res) {
-  if (!isAdminAuthorized(req)) {
+  if (!req.adminUser) {
     sendJson(res, 401, { error: 'Admin authorization required.' })
     return
   }
@@ -85,7 +82,7 @@ export async function createMediaUploadUrlHandler(req, res) {
 }
 
 export async function createMediaHandler(req, res) {
-  if (!isAdminAuthorized(req)) {
+  if (!req.adminUser) {
     sendJson(res, 401, { error: 'Admin authorization required.' })
     return
   }
@@ -149,7 +146,7 @@ export async function createMediaHandler(req, res) {
 }
 
 export async function updateMediaHandler(req, res, params) {
-  if (!isAdminAuthorized(req)) {
+  if (!req.adminUser) {
     sendJson(res, 401, { error: 'Admin authorization required.' })
     return
   }

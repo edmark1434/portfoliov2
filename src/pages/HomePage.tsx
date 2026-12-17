@@ -1,17 +1,20 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import CertificateDetailModal from '@/components/certificates/certificate-detail-modal'
-import HeroIntroduction from '@/components/home/hero-introduction'
-import TechLogoLoop from '@/components/home/tech-logo-loop'
-import SocialLinks from '@/components/layout/social-links'
 import {
-  ParallaxLayer,
-  RevealSection,
-  StaggerGroup,
-  StaggerItem,
-} from '@/components/ui/motion-primitives'
-import SectionHeading from '@/components/ui/section-heading'
-import ProjectGallery from '@/components/work/project-gallery'
+  ArrowUpRight,
+  Award,
+  BadgeCheck,
+  BookOpen,
+  Briefcase,
+  Cpu,
+  Download,
+  FolderKanban,
+  Layers,
+  MessageSquare,
+  Terminal,
+} from 'lucide-react'
+import CertificateDetailModal from '@/components/certificates/certificate-detail-modal'
+import TechLogoLoop from '@/components/home/tech-logo-loop'
 import { usePortfolioData } from '@/context/portfolio-data'
 import {
   getCertificateYear,
@@ -19,282 +22,414 @@ import {
   type CertificateRecord,
 } from '@/data/certificates'
 
-const technicalInterests = [
-  { label: '01', name: 'Backend' },
-  { label: '02', name: 'IT Support' },
-  { label: '03', name: 'Networking' },
-  { label: '04', name: 'Systems' },
-]
-
-const workAreas = [
-  {
-    title: 'Software Development',
-    detail: 'Building practical features, backend services, and useful tools.',
-  },
-  {
-    title: 'IT Support',
-    detail: 'Troubleshooting issues and explaining fixes in a clear, helpful way.',
-  },
-  {
-    title: 'Infrastructure',
-    detail: 'Exploring the systems, networks, and services behind technology.',
-  },
+const FALLBACK_SKILLS = [
+  'Node.js',
+  'TypeScript',
+  'React',
+  'PostgreSQL',
+  'Linux',
+  'VLAN & Routing',
+  'Docker',
+  'IT Support',
 ]
 
 export default function HomePage() {
-  const { certificates, experiences, profile, settings } = usePortfolioData()
+  const {
+    articles,
+    certificates,
+    education,
+    experiences,
+    labs,
+    profile,
+    projects,
+    settings,
+    skills,
+  } = usePortfolioData()
   const [selectedCert, setSelectedCert] = useState<CertificateRecord | null>(null)
-  const vis = settings.sectionVisibility
-  const recentExperience = experiences.slice(0, 3)
+
+  const featuredProject =
+    projects.find((project) => project.featured) ?? projects[0] ?? null
+  const compactProjects = projects.slice(0, 3)
+  const compactLabs = labs.slice(0, 3)
+  const compactSkills =
+    skills.length > 0
+      ? skills.slice(0, 8).map((skill) => skill.name)
+      : FALLBACK_SKILLS
+
+  const careerRows = [
+    ...experiences.slice(0, 3).map((item) => ({
+      id: item.id,
+      title: item.position,
+      subtitle: item.organization,
+      meta: item.period || item.employmentType,
+    })),
+    ...education.slice(0, 1).map((item) => ({
+      id: item.id,
+      title: item.degree,
+      subtitle: item.institution,
+      meta: item.period,
+    })),
+  ].slice(0, 4)
+
   const featuredCertificates = [...certificates]
-    .filter((c) => c.isPublished && c.isFeatured)
-    .sort((a, b) => a.sortOrder - b.sortOrder)
-    .slice(0, 4)
+    .filter((cert) => cert.isPublished)
+    .sort((a, b) => Number(b.isFeatured) - Number(a.isFeatured) || a.sortOrder - b.sortOrder)
+    .slice(0, 2)
+
+  const recentArticles = articles.slice(0, 2)
+
+  const lanyardPhotoUrl =
+    settings.lanyardPhotoUrl === '/art/portrait-placeholder.svg'
+      ? ''
+      : settings.lanyardPhotoUrl
+  const identityPhotoUrl =
+    lanyardPhotoUrl || profile.photoUrl || '/art/portrait-placeholder.svg'
+  const handle = `@${profile.firstName.toLowerCase().replace(/[^a-z0-9]/g, '') || 'edmark'}`
 
   return (
-    <main className="home-page">
-      <HeroIntroduction />
+    <main className="bento-home">
+      {/* Subtle Geometric Line Accent in Canvas */}
+      <div aria-hidden="true" className="bento-canvas-rings" />
 
-      <TechLogoLoop />
+      {/* Top Hero Header Row */}
+      <header className="bento-hero-bar">
+        <div className="bento-hero-copy">
+          <h1 className="bento-hero-title">
+            {settings.heroTitle || profile.headline}
+          </h1>
+          <p className="bento-hero-subtitle">
+            {settings.heroDescription || profile.shortIntroduction}
+          </p>
+        </div>
 
-      {vis.highlights && (
-        <section
-          aria-labelledby="highlights-heading"
-          className="page-section band highlights-section"
-          id="highlights"
-        >
-          <div className="swiss-grid highlights-grid">
-            <ParallaxLayer className="highlights-header" offset={-14}>
-              <RevealSection>
-                <SectionHeading
-                  description="Areas of interest and technical strengths."
-                  eyebrow="Technical interests"
-                  id="highlights-heading"
-                  title="Quick highlights."
-                />
-              </RevealSection>
-            </ParallaxLayer>
-            <StaggerGroup as="ul" className="technical-interest-list">
-              {technicalInterests.map((interest) => (
-                <StaggerItem as="li" className="card interest-item" key={interest.name}>
-                  <span aria-hidden="true" className="mono-label">{interest.label}</span>
-                  <strong>{interest.name}</strong>
-                </StaggerItem>
-              ))}
-            </StaggerGroup>
-          </div>
-        </section>
-      )}
+        <div className="bento-hero-actions">
+          {profile.resumeFileUrl && (
+            <a
+              className="bento-pill-btn bento-pill-btn--ghost"
+              download={profile.resumeFileName || true}
+              href={profile.resumeFileUrl}
+            >
+              <Download aria-hidden="true" size={15} />
+              <span>Resume</span>
+            </a>
+          )}
+          <Link className="bento-pill-btn" to="/contact">
+            <MessageSquare aria-hidden="true" size={15} />
+            <span>Contact / Hire Me</span>
+          </Link>
+        </div>
+      </header>
 
-      {vis.projects && (
-        <section
-          aria-labelledby="projects-heading"
-          className="page-section projects-section"
-          id="projects"
-        >
-          <div className="swiss-grid">
-            <RevealSection className="project-section-heading">
-              <SectionHeading
-                description="Selected projects synced from the portfolio database."
-                eyebrow="Selected work"
-                id="projects-heading"
-                title="Featured projects."
+      {/* Daily Drivers / Tools Strip */}
+      <section aria-label="Tools and technologies" className="bento-drivers-strip">
+        <div className="bento-drivers-label">
+          <span className="bento-drivers-kicker">Daily Drivers</span>
+          <strong>Tools I work with</strong>
+        </div>
+        <div className="bento-drivers-track">
+          <TechLogoLoop variant="bento" />
+        </div>
+      </section>
+
+      {/* Asymmetric Single-Viewport Bento Grid */}
+      <section aria-label="Portfolio overview" className="bento-frame">
+        <div className="bento-grid">
+          {/* 1. Tall Identity Card (Spans 2 rows on desktop) */}
+          <article className="bento-card bento-card--identity">
+            <div className="bento-identity-top">
+              <span className="bento-status-pill">
+                <span aria-hidden="true" className="bento-status-dot" />
+                <span>{profile.availability || 'Available for opportunities'}</span>
+              </span>
+            </div>
+
+            <div className="bento-identity-photo-wrap">
+              <img
+                alt={profile.fullName}
+                className="bento-identity-photo"
+                src={identityPhotoUrl}
               />
-              <Link className="text-link" to="/projects">
-                View All <span aria-hidden="true">→</span>
+              <span aria-hidden="true" className="bento-identity-verified">
+                <BadgeCheck size={16} />
+              </span>
+            </div>
+
+            <div className="bento-identity-text">
+              <span className="bento-identity-greeting">Hi, I’m</span>
+              <h2 className="bento-identity-name">{profile.fullName}</h2>
+              <p className="bento-identity-role">{profile.professionalTitle}</p>
+              <p className="bento-identity-bio">{profile.aboutMe}</p>
+            </div>
+
+            <div className="bento-identity-footer">
+              <Link className="bento-inline-link" to="/about">
+                <span>Full story</span>
+                <ArrowUpRight aria-hidden="true" size={14} />
               </Link>
-            </RevealSection>
-            <ParallaxLayer className="projects-content" offset={-14}>
-              <RevealSection delay={0.08}>
-                <ProjectGallery showFilters={false} />
-              </RevealSection>
-            </ParallaxLayer>
-          </div>
-        </section>
-      )}
+              <span className="bento-handle-tag">{handle}</span>
+            </div>
+          </article>
 
-      {vis.skills && (
-        <section
-          aria-labelledby="skills-heading"
-          className="page-section band skills-section"
-          id="skills"
-        >
-          <div className="swiss-grid">
-            <RevealSection className="section-heading">
-              <SectionHeading
-                description="A practical mix of software development, support, and infrastructure work."
-                eyebrow="What I do"
-                id="skills-heading"
-                title="Useful work, thoughtfully done."
-              />
-            </RevealSection>
-            <StaggerGroup className="skills-grid">
-              {workAreas.map((area, index) => (
-                <StaggerItem as="article" className="card skill-card" key={area.title}>
-                  <span aria-hidden="true" className="skill-index">0{index + 1}</span>
-                  <h3>{area.title}</h3>
-                  <p>{area.detail}</p>
-                </StaggerItem>
-              ))}
-            </StaggerGroup>
-          </div>
-        </section>
-      )}
-
-      {vis.experience && (
-        <section
-          aria-labelledby="experience-heading"
-          className="page-section experience-section"
-          id="experience"
-        >
-          <div className="swiss-grid">
-            <RevealSection className="project-section-heading">
-              <SectionHeading
-                description="Professional internship, freelance work, and project leadership."
-                eyebrow="Recent experience"
-                id="experience-heading"
-                title="The path so far."
-              />
-              <Link className="text-link" to="/experience">
-                Full Experience <span aria-hidden="true">→</span>
-              </Link>
-            </RevealSection>
-            <StaggerGroup as="ol" className="experience-list">
-              {recentExperience.map((item, index) => (
-                <StaggerItem as="li" className="card experience-item" key={item.id}>
-                  <div className="experience-header">
-                    <span className="mono-label">
-                      {item.employmentType.toUpperCase()}
+          {/* 2. Wide Projects Card (Spans 2 columns on desktop) */}
+          <article className="bento-card bento-card--projects">
+            <div className="bento-projects-layout">
+              <div className="bento-projects-info">
+                <div className="bento-card-header">
+                  <div className="bento-card-title-group">
+                    <span className="bento-icon-tile" aria-hidden="true">
+                      <FolderKanban size={16} />
                     </span>
-                    <span aria-hidden="true" className="experience-marker">
-                      0{index + 1}
-                    </span>
+                    <div>
+                      <h2 className="bento-card-title">
+                        Projects{' '}
+                        <span className="bento-count-chip">{projects.length}</span>
+                      </h2>
+                    </div>
                   </div>
-                  <h3>{item.position}</h3>
-                  <p>
-                    {item.organization}
-                    {item.period ? ` · ${item.period}` : ''}
-                  </p>
-                </StaggerItem>
-              ))}
-            </StaggerGroup>
-          </div>
-        </section>
-      )}
+                  <Link className="bento-card-more" to="/projects">
+                    View all <ArrowUpRight aria-hidden="true" size={13} />
+                  </Link>
+                </div>
 
-      {featuredCertificates.length > 0 && (
-        <section
-          aria-labelledby="certificates-home-heading"
-          className="page-section band certificates-home-section"
-          id="certificates"
-        >
-          <div className="swiss-grid">
-            <RevealSection className="project-section-heading">
-              <SectionHeading
-                description="Credentials and training that reflect my commitment to learning and professional development."
-                eyebrow="Continuous learning"
-                id="certificates-home-heading"
-                title="Certificates & Achievements."
-              />
-              <Link className="text-link" to="/certificates">
-                View all certificates <span aria-hidden="true">→</span>
+                <p className="bento-card-desc">
+                  Production apps, APIs, and systems built to solve real problems. Click any project for full architecture and code details.
+                </p>
+
+                <ul className="bento-project-list">
+                  {compactProjects.map((project) => (
+                    <li key={project.id}>
+                      <Link
+                        className="bento-project-row"
+                        to={`/projects/${project.id}`}
+                      >
+                        <div className="bento-project-row-copy">
+                          <strong>{project.title}</strong>
+                          <span>{project.filter}</span>
+                        </div>
+                        <ArrowUpRight aria-hidden="true" size={14} />
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              {featuredProject && (
+                <Link
+                  aria-label={`Inspect featured project ${featuredProject.title}`}
+                  className="bento-featured-preview"
+                  to={`/projects/${featuredProject.id}`}
+                >
+                  <div className="bento-browser-dots" aria-hidden="true">
+                    <span />
+                    <span />
+                    <span />
+                    <span className="bento-browser-label">Featured Case Study</span>
+                  </div>
+                  <div className="bento-featured-media">
+                    <img
+                      alt={featuredProject.imageAlt}
+                      src={featuredProject.image}
+                    />
+                    <div className="bento-featured-overlay">
+                      <span className="bento-featured-tag">
+                        {featuredProject.category}
+                      </span>
+                      <strong>{featuredProject.title}</strong>
+                      <p>{featuredProject.summary}</p>
+                    </div>
+                  </div>
+                </Link>
+              )}
+            </div>
+          </article>
+
+          {/* 3. Labs & Systems Card */}
+          <article className="bento-card bento-card--labs">
+            <div className="bento-card-header">
+              <div className="bento-card-title-group">
+                <span className="bento-icon-tile" aria-hidden="true">
+                  <Terminal size={16} />
+                </span>
+                <h2 className="bento-card-title">Labs & Systems</h2>
+              </div>
+              <Link className="bento-card-more" to="/labs">
+                All labs <ArrowUpRight aria-hidden="true" size={13} />
               </Link>
-            </RevealSection>
+            </div>
 
-            <StaggerGroup className="home-cert-grid">
-              {featuredCertificates.map((cert) => {
-                const status = getCredentialStatus(cert)
-                return (
-                  <StaggerItem as="article" className="card cert-card" key={cert.id}>
+            <p className="bento-card-desc">
+              Hands-on networking topologies, Linux setups, and troubleshooting notes.
+            </p>
+
+            {compactLabs.length > 0 ? (
+              <div className="bento-pill-stack">
+                {compactLabs.map((lab) => (
+                  <Link
+                    className="bento-lab-chip"
+                    key={lab.id}
+                    to={`/labs/${lab.id}`}
+                  >
+                    <span aria-hidden="true" className="bento-lab-dot" />
+                    <span className="bento-lab-chip-title">{lab.title}</span>
+                    <span className="bento-lab-chip-cat">{lab.groupLabel}</span>
+                  </Link>
+                ))}
+              </div>
+            ) : (
+              <Link className="bento-empty-cta" to="/labs">
+                Explore technical labs <ArrowUpRight aria-hidden="true" size={13} />
+              </Link>
+            )}
+          </article>
+
+          {/* 4. Core Focus & Skills Card */}
+          <article className="bento-card bento-card--focus">
+            <div className="bento-card-header">
+              <div className="bento-card-title-group">
+                <span className="bento-icon-tile" aria-hidden="true">
+                  <Cpu size={16} />
+                </span>
+                <h2 className="bento-card-title">Focus & Skills</h2>
+              </div>
+              <Link className="bento-card-more" to="/skills">
+                Full matrix <ArrowUpRight aria-hidden="true" size={13} />
+              </Link>
+            </div>
+
+            <p className="bento-card-desc">
+              Practical full-stack engineering, IT support, and reliable infrastructure.
+            </p>
+
+            <div className="bento-skill-cloud">
+              {compactSkills.map((skillName) => (
+                <Link className="bento-skill-chip" key={skillName} to="/skills">
+                  {skillName}
+                </Link>
+              ))}
+            </div>
+
+            <Link className="bento-focus-badge" to="/skills">
+              Software · IT Support · Systems
+            </Link>
+          </article>
+
+          {/* 5. Experience & Education Numbered List Card */}
+          <article className="bento-card bento-card--experience">
+            <div className="bento-card-header">
+              <div className="bento-card-title-group">
+                <span className="bento-icon-tile" aria-hidden="true">
+                  <Layers size={16} />
+                </span>
+                <h2 className="bento-card-title">Experience</h2>
+              </div>
+              <Link className="bento-card-more" to="/experience">
+                Timeline <ArrowUpRight aria-hidden="true" size={13} />
+              </Link>
+            </div>
+
+            <p className="bento-card-desc">
+              Internships, freelance work, and academic foundation.
+            </p>
+
+            <ol className="bento-numbered-list">
+              {careerRows.map((row, index) => (
+                <li key={row.id}>
+                  <Link className="bento-numbered-row" to="/experience">
+                    <span className="bento-numbered-icon">
+                      <Briefcase aria-hidden="true" size={13} />
+                    </span>
+                    <span className="bento-numbered-copy">
+                      <strong>{row.title}</strong>
+                      <small>{row.subtitle}</small>
+                    </span>
+                    <span className="bento-numbered-index">
+                      {String(index + 1).padStart(2, '0')}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ol>
+          </article>
+
+          {/* 6. Certificates & Notes Card */}
+          <article className="bento-card bento-card--credentials">
+            <div className="bento-card-header">
+              <div className="bento-card-title-group">
+                <span className="bento-icon-tile" aria-hidden="true">
+                  {featuredCertificates.length > 0 ? (
+                    <Award size={16} />
+                  ) : (
+                    <BookOpen size={16} />
+                  )}
+                </span>
+                <h2 className="bento-card-title">
+                  {featuredCertificates.length > 0 ? 'Certificates' : 'Articles'}
+                </h2>
+              </div>
+              <Link
+                className="bento-card-more"
+                to={featuredCertificates.length > 0 ? '/certificates' : '/blog'}
+              >
+                View all <ArrowUpRight aria-hidden="true" size={13} />
+              </Link>
+            </div>
+
+            <p className="bento-card-desc">
+              {featuredCertificates.length > 0
+                ? 'Verified credentials — click any badge to inspect details.'
+                : 'Technical write-ups and troubleshooting reflections.'}
+            </p>
+
+            {featuredCertificates.length > 0 ? (
+              <div className="bento-cert-list">
+                {featuredCertificates.map((cert) => {
+                  const status = getCredentialStatus(cert)
+                  return (
                     <button
-                      aria-label={`Preview ${cert.title}`}
-                      className="cert-card-thumb"
+                      className="bento-cert-item"
+                      key={cert.id}
                       onClick={() => setSelectedCert(cert)}
                       type="button"
                     >
-                      <img
-                        alt={`${cert.title} preview`}
-                        decoding="async"
-                        loading="lazy"
-                        src={cert.previewUrl || '/art/certificate-default.svg'}
-                      />
+                      <div className="bento-cert-item-top">
+                        <span className="bento-cert-cat">{cert.category}</span>
+                        <span
+                          className={`bento-cert-badge${status === 'Verified' ? ' is-verified' : ''}`}
+                        >
+                          {status}
+                        </span>
+                      </div>
+                      <strong className="bento-cert-title">{cert.title}</strong>
+                      <span className="bento-cert-issuer">
+                        {cert.issuer} · {getCertificateYear(cert.issueDate)}
+                      </span>
                     </button>
-                    <div className="cert-card-meta">
-                      <span className="mono-label">{cert.category}</span>
-                      <span
-                        className={`cert-status-badge${status === 'Verified' ? ' is-verified' : ''}`}
-                      >
-                        {status}
+                  )
+                })}
+              </div>
+            ) : (
+              <div className="bento-cert-list">
+                {recentArticles.map((article) => (
+                  <Link
+                    className="bento-cert-item"
+                    key={article.id}
+                    to={`/blog/${article.slug}`}
+                  >
+                    <div className="bento-cert-item-top">
+                      <span className="bento-cert-cat">{article.category}</span>
+                      <span className="bento-cert-badge">
+                        {article.readingTime}
                       </span>
                     </div>
-                    <h3 className="cert-card-title">{cert.title}</h3>
-                    <p className="cert-card-issuer">
-                      {cert.issuer} · {getCertificateYear(cert.issueDate)}
-                    </p>
-                    <div className="cert-card-actions">
-                      <button
-                        className="text-link cert-inline-btn"
-                        onClick={() => setSelectedCert(cert)}
-                        type="button"
-                      >
-                        View certificate <span aria-hidden="true">↗</span>
-                      </button>
-                    </div>
-                  </StaggerItem>
-                )
-              })}
-            </StaggerGroup>
-          </div>
-        </section>
-      )}
-
-      {vis.contact && (
-        <section
-          aria-labelledby="contact-heading"
-          className="page-section contact-section"
-          id="contact"
-        >
-          <div className="swiss-grid">
-            <RevealSection className="contact-copy">
-              <span className="eyebrow">Let’s connect</span>
-              <h2 id="contact-heading">
-                Have a good opportunity in mind?
-              </h2>
-              <p>
-                I’d be glad to hear about a role, a project, or a technical problem worth solving.
-              </p>
-              <SocialLinks className="contact-socials" />
-            </RevealSection>
-            <ParallaxLayer className="contact-actions" offset={14}>
-              <RevealSection delay={0.08}>
-                <Link className="button" to="/contact">
-                  Email {profile.firstName} <span aria-hidden="true">↗</span>
-                </Link>
-                <div className="resume-note" id="resume">
-                  <span className="mono-label">CV</span>
-                  {profile.resumeFileUrl ? (
-                    <p id="resume-note">
-                      Resume ready:{' '}
-                      <a
-                        className="text-link"
-                        download={profile.resumeFileName || true}
-                        href={profile.resumeFileUrl}
-                      >
-                        {profile.resumeFileName || 'Download PDF'}
-                      </a>
-                    </p>
-                  ) : (
-                    <p id="resume-note">
-                      Resume PDF not added yet. Upload one in Admin Profile or add{' '}
-                      <code>public/resume.pdf</code> to enable the download button.
-                    </p>
-                  )}
-                </div>
-              </RevealSection>
-            </ParallaxLayer>
-          </div>
-        </section>
-      )}
+                    <strong className="bento-cert-title">{article.title}</strong>
+                    <span className="bento-cert-issuer">{article.excerpt}</span>
+                  </Link>
+                ))}
+              </div>
+            )}
+          </article>
+        </div>
+      </section>
 
       <CertificateDetailModal
         certificate={selectedCert}

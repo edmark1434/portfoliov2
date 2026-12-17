@@ -2,6 +2,7 @@
 
 import { useState, type PropsWithChildren } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
+import { useAdminAuth } from '@/context/admin-auth'
 import { useAdminStore } from '@/context/admin-store'
 
 type NavItem = {
@@ -40,6 +41,7 @@ export default function AdminLayout({ children }: PropsWithChildren) {
   const [notificationsOpen, setNotificationsOpen] = useState(false)
   const { pathname } = useLocation()
   const navigate = useNavigate()
+  const { user, logout } = useAdminAuth()
   const { state, dbStatus } = useAdminStore()
 
   const unreadMessages = state.messages.filter(
@@ -119,9 +121,10 @@ export default function AdminLayout({ children }: PropsWithChildren) {
     },
   ]
 
-  function handleLogout() {
+  async function handleLogout() {
     setSidebarOpen(false)
-    navigate('/')
+    await logout()
+    navigate('/admin/login', { replace: true })
   }
 
   return (
@@ -288,9 +291,13 @@ export default function AdminLayout({ children }: PropsWithChildren) {
               to="/admin/profile"
             >
               <span aria-hidden="true" className="admin-profile-avatar">
-                ED
+                {(user?.fullName || state.profile.fullName || 'ED')
+                  .slice(0, 2)
+                  .toUpperCase()}
               </span>
-              <span className="admin-profile-name">{state.profile.fullName}</span>
+              <span className="admin-profile-name">
+                {user?.fullName || state.profile.fullName}
+              </span>
             </Link>
           </div>
         </header>

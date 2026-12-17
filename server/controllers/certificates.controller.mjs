@@ -1,9 +1,6 @@
 import { logAudit } from '../config/db.mjs'
 import * as certificatesModel from '../models/certificates.model.mjs'
-import {
-  isAdminAuthorized,
-  validateCertificatePayload,
-} from '../utils/certificate-validation.mjs'
+import { validateCertificatePayload } from '../utils/certificate-validation.mjs'
 import { isUuid, readJsonBody, sendJson } from '../utils/http.mjs'
 
 export async function listPublicCertificatesHandler(_req, res) {
@@ -14,7 +11,7 @@ export async function listPublicCertificatesHandler(_req, res) {
 }
 
 export async function createCertificateHandler(req, res) {
-  if (!isAdminAuthorized(req)) {
+  if (!req.adminUser) {
     sendJson(res, 401, { error: 'Admin authorization required.' })
     return
   }
@@ -38,7 +35,7 @@ export async function createCertificateHandler(req, res) {
 }
 
 export async function updateCertificateHandler(req, res, params) {
-  if (!isAdminAuthorized(req)) {
+  if (!req.adminUser) {
     sendJson(res, 401, { error: 'Admin authorization required.' })
     return
   }
@@ -66,7 +63,7 @@ export async function updateCertificateHandler(req, res, params) {
 }
 
 export async function deleteCertificateHandler(req, res, params) {
-  if (!isAdminAuthorized(req)) {
+  if (!req.adminUser) {
     sendJson(res, 401, { error: 'Admin authorization required.' })
     return
   }

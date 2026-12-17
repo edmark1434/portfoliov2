@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import {
   BrowserRouter,
   Link,
@@ -7,14 +7,13 @@ import {
   Routes,
   useLocation,
 } from 'react-router-dom'
-import { useReducedMotion } from 'motion/react'
-import GlowCursor from '@/components/GlowCursor'
+import AdminAuthGuard from '@/components/admin/admin-auth-guard'
 import AdminLayout from '@/components/admin/admin-layout'
-import SiteFooter from '@/components/layout/site-footer'
-import SiteHeader from '@/components/layout/site-header'
+import AdminLoadingGate from '@/components/admin/admin-loading-screen'
 import PortfolioLoadingGate from '@/components/layout/portfolio-loading-screen'
+import PortfolioSidebarShell from '@/components/layout/portfolio-sidebar-shell'
 import { PageTransition } from '@/components/ui/motion-primitives'
-import SmoothScrollManager from '@/components/ui/smooth-scroll'
+import { AdminAuthProvider, useAdminAuth } from '@/context/admin-auth'
 import { AdminStoreProvider } from '@/context/admin-store'
 import { AdminToastProvider } from '@/context/admin-toast'
 import {
@@ -40,13 +39,14 @@ import AdminBlogPage from '@/pages/admin/AdminBlogPage'
 import AdminCertificateEditorPage from '@/pages/admin/AdminCertificateEditorPage'
 import AdminCertificatesPage from '@/pages/admin/AdminCertificatesPage'
 import AdminDashboardPage from '@/pages/admin/AdminDashboardPage'
-import AdminLogoLoopPage from '@/pages/admin/AdminLogoLoopPage'
 import AdminEducationEditorPage from '@/pages/admin/AdminEducationEditorPage'
 import AdminEducationPage from '@/pages/admin/AdminEducationPage'
 import AdminExperienceEditorPage from '@/pages/admin/AdminExperienceEditorPage'
 import AdminExperiencePage from '@/pages/admin/AdminExperiencePage'
 import AdminLabEditorPage from '@/pages/admin/AdminLabEditorPage'
 import AdminLabsPage from '@/pages/admin/AdminLabsPage'
+import AdminLoginPage from '@/pages/admin/AdminLoginPage'
+import AdminLogoLoopPage from '@/pages/admin/AdminLogoLoopPage'
 import AdminMediaPage from '@/pages/admin/AdminMediaPage'
 import AdminMessagesPage from '@/pages/admin/AdminMessagesPage'
 import AdminProfilePage from '@/pages/admin/AdminProfilePage'
@@ -70,6 +70,7 @@ const pageTitles: Record<string, string> = {
   '/work': 'Projects',
   '/explore': 'Explore',
   '/contact': 'Contact',
+  '/admin/login': 'Sign In — Admin',
   '/admin': 'Admin Dashboard',
   '/admin/dashboard': 'Admin Dashboard',
   '/admin/overview': 'Website Overview — Admin',
@@ -217,100 +218,85 @@ function NotFoundPage() {
   )
 }
 
+function ProtectedAdminArea() {
+  const { markUnauthenticated } = useAdminAuth()
+
+  return (
+    <AdminAuthGuard>
+      <AdminStoreProvider onUnauthorized={markUnauthenticated}>
+        <AdminLoadingGate>
+          <AdminToastProvider>
+            <AdminRouteEffects />
+            <AdminLayout>
+              <Routes>
+                <Route element={<Navigate replace to="/admin/dashboard" />} path="/admin" />
+                <Route element={<AdminDashboardPage />} path="/admin/dashboard" />
+                <Route element={<AdminSectionPage section="overview" />} path="/admin/overview" />
+                <Route element={<AdminProjectsPage />} path="/admin/projects" />
+                <Route element={<AdminProjectEditorPage />} path="/admin/projects/new" />
+                <Route element={<AdminProjectEditorPage />} path="/admin/projects/:id/edit" />
+                <Route element={<AdminExperiencePage />} path="/admin/experience" />
+                <Route element={<AdminExperienceEditorPage />} path="/admin/experience/new" />
+                <Route element={<AdminExperienceEditorPage />} path="/admin/experience/:id/edit" />
+                <Route element={<AdminEducationPage />} path="/admin/education" />
+                <Route element={<AdminEducationEditorPage />} path="/admin/education/new" />
+                <Route element={<AdminEducationEditorPage />} path="/admin/education/:id/edit" />
+                <Route element={<AdminSkillsPage />} path="/admin/skills" />
+                <Route element={<AdminSkillEditorPage />} path="/admin/skills/new" />
+                <Route element={<AdminSkillEditorPage />} path="/admin/skills/:id/edit" />
+                <Route element={<AdminLabsPage />} path="/admin/labs" />
+                <Route element={<AdminLabEditorPage />} path="/admin/labs/new" />
+                <Route element={<AdminLabEditorPage />} path="/admin/labs/:id/edit" />
+                <Route element={<AdminBlogPage />} path="/admin/blog" />
+                <Route element={<AdminBlogEditorPage />} path="/admin/blog/new" />
+                <Route element={<AdminBlogEditorPage />} path="/admin/blog/:id/edit" />
+                <Route element={<AdminCertificatesPage />} path="/admin/certificates" />
+                <Route element={<AdminCertificateEditorPage />} path="/admin/certificates/new" />
+                <Route element={<AdminCertificateEditorPage />} path="/admin/certificates/:id/edit" />
+                <Route element={<AdminAboutPage />} path="/admin/about" />
+                <Route element={<AdminLogoLoopPage />} path="/admin/tech-logos" />
+                <Route element={<AdminMediaPage />} path="/admin/media" />
+                <Route element={<AdminMessagesPage />} path="/admin/messages" />
+                <Route element={<AdminProfilePage />} path="/admin/profile" />
+                <Route element={<AdminSettingsPage />} path="/admin/settings" />
+                <Route element={<AdminSecurityPage />} path="/admin/security" />
+                <Route element={<Navigate replace to="/admin/dashboard" />} path="/admin/*" />
+              </Routes>
+            </AdminLayout>
+          </AdminToastProvider>
+        </AdminLoadingGate>
+      </AdminStoreProvider>
+    </AdminAuthGuard>
+  )
+}
+
 function AppRoutes() {
   const { pathname } = useLocation()
-  const shouldReduceMotion = useReducedMotion()
-  const [isDark, setIsDark] = useState(
-    () =>
-      typeof document !== 'undefined' &&
-      document.documentElement.dataset.theme === 'dark',
-  )
-
-  useEffect(() => {
-    const root = document.documentElement
-    const observer = new MutationObserver(() => {
-      setIsDark(root.dataset.theme === 'dark')
-    })
-    observer.observe(root, { attributes: true, attributeFilter: ['data-theme'] })
-    return () => observer.disconnect()
-  }, [])
-
   const isAdminRoute = pathname === '/admin' || pathname.startsWith('/admin/')
 
   if (isAdminRoute) {
     return (
-      <AdminStoreProvider>
-        <AdminToastProvider>
-          <AdminRouteEffects />
-          <AdminLayout>
-            <Routes>
-              <Route element={<Navigate replace to="/admin/dashboard" />} path="/admin" />
-              <Route element={<AdminDashboardPage />} path="/admin/dashboard" />
-              <Route element={<AdminSectionPage section="overview" />} path="/admin/overview" />
-              <Route element={<AdminProjectsPage />} path="/admin/projects" />
-              <Route element={<AdminProjectEditorPage />} path="/admin/projects/new" />
-              <Route element={<AdminProjectEditorPage />} path="/admin/projects/:id/edit" />
-              <Route element={<AdminExperiencePage />} path="/admin/experience" />
-              <Route element={<AdminExperienceEditorPage />} path="/admin/experience/new" />
-              <Route element={<AdminExperienceEditorPage />} path="/admin/experience/:id/edit" />
-              <Route element={<AdminEducationPage />} path="/admin/education" />
-              <Route element={<AdminEducationEditorPage />} path="/admin/education/new" />
-              <Route element={<AdminEducationEditorPage />} path="/admin/education/:id/edit" />
-              <Route element={<AdminSkillsPage />} path="/admin/skills" />
-              <Route element={<AdminSkillEditorPage />} path="/admin/skills/new" />
-              <Route element={<AdminSkillEditorPage />} path="/admin/skills/:id/edit" />
-              <Route element={<AdminLabsPage />} path="/admin/labs" />
-              <Route element={<AdminLabEditorPage />} path="/admin/labs/new" />
-              <Route element={<AdminLabEditorPage />} path="/admin/labs/:id/edit" />
-              <Route element={<AdminBlogPage />} path="/admin/blog" />
-              <Route element={<AdminBlogEditorPage />} path="/admin/blog/new" />
-              <Route element={<AdminBlogEditorPage />} path="/admin/blog/:id/edit" />
-              <Route element={<AdminCertificatesPage />} path="/admin/certificates" />
-              <Route element={<AdminCertificateEditorPage />} path="/admin/certificates/new" />
-              <Route element={<AdminCertificateEditorPage />} path="/admin/certificates/:id/edit" />
-              <Route element={<AdminAboutPage />} path="/admin/about" />
-              <Route element={<AdminLogoLoopPage />} path="/admin/tech-logos" />
-              <Route element={<AdminMediaPage />} path="/admin/media" />
-              <Route element={<AdminMessagesPage />} path="/admin/messages" />
-              <Route element={<AdminProfilePage />} path="/admin/profile" />
-              <Route element={<AdminSettingsPage />} path="/admin/settings" />
-              <Route element={<AdminSecurityPage />} path="/admin/security" />
-              <Route element={<Navigate replace to="/admin/dashboard" />} path="/admin/*" />
-            </Routes>
-          </AdminLayout>
-        </AdminToastProvider>
-      </AdminStoreProvider>
+      <AdminAuthProvider>
+        {pathname === '/admin/login' ? (
+          <>
+            <AdminRouteEffects />
+            <AdminLoginPage />
+          </>
+        ) : (
+          <ProtectedAdminArea />
+        )}
+      </AdminAuthProvider>
     )
   }
 
   return (
     <PortfolioDataProvider>
       <PublicRouteEffects />
-      <SmoothScrollManager enabled={!isAdminRoute} />
-      <GlowCursor
-        clickBurst
-        color="#B38B6D"
-        enabled={!shouldReduceMotion}
-        glow={1.2}
-        intensity={1.3}
-        linger={1.4}
-        quality="medium"
-        secondaryColor={isDark ? '#FFFFFF' : '#808080'}
-        style={{
-          position: 'fixed',
-          inset: 0,
-          zIndex: 60,
-          pointerEvents: 'none',
-        }}
-        theme={isDark ? 'dark' : 'light'}
-        trailWidth={3}
-      />
       <PortfolioLoadingGate>
         <a className="skip-link" href="#main-content">
           Skip to content
         </a>
-        <SiteHeader />
-        <div className="site-content" id="main-content" tabIndex={-1}>
+        <PortfolioSidebarShell>
           <PageTransition routeKey={pathname}>
             <Routes>
               <Route element={<HomePage />} path="/" />
@@ -330,8 +316,7 @@ function AppRoutes() {
               <Route element={<NotFoundPage />} path="*" />
             </Routes>
           </PageTransition>
-        </div>
-        <SiteFooter />
+        </PortfolioSidebarShell>
       </PortfolioLoadingGate>
     </PortfolioDataProvider>
   )

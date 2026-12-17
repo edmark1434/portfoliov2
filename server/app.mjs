@@ -1,3 +1,4 @@
+import { requireAdminAuth } from './middleware/auth.middleware.mjs'
 import { matchRoute } from './routes/index.mjs'
 import { sendJson, sendNoContent } from './utils/http.mjs'
 
@@ -17,6 +18,11 @@ export async function handleRequest(req, res) {
   }
 
   try {
+    if (matched.auth === 'admin') {
+      const auth = await requireAdminAuth(req, res)
+      if (!auth) return
+    }
+
     await matched.handler(req, res, matched.params)
   } catch (error) {
     console.error(`[API] ${req.method} ${url.pathname} failed:`, error)

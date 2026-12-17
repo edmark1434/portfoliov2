@@ -34,8 +34,14 @@ loadServerEnv()
 export const env = {
   port: Number(process.env.API_PORT || 4000),
   databaseUrl: process.env.DATABASE_URL || '',
-  seedAdminPassword: process.env.SEED_ADMIN_PASSWORD || '',
   awsRegion: process.env.AWS_REGION || '',
   awsS3Bucket: process.env.AWS_S3_BUCKET || process.env.AWS_BUCKET_NAME || '',
   cloudFrontUrl: process.env.CLOUDFRONT_URL || '',
+  turnstileSiteKey: (
+    process.env.TURNSTILE_SITE_KEY ||
+    process.env.VITE_TURNSTILE_SITE_KEY ||
+    ''
+  ).trim(),
+  turnstileSecret: (process.env.TURNSTILE_SECRET || '').trim(),
+  turnstileHostnames: (process.env.TURNSTILE_HOSTNAMES || '').trim(),
 }

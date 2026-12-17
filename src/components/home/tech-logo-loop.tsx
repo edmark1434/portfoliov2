@@ -198,7 +198,11 @@ const BUILTIN_ICON_MAP = new Map(
   TECH_STACK.map((item) => [item.title.toLowerCase(), item.svg]),
 )
 
-export default function TechLogoLoop() {
+export default function TechLogoLoop({
+  variant = 'default',
+}: {
+  variant?: 'default' | 'bento'
+}) {
   const { settings } = usePortfolioData()
   const shouldReduceMotion = useReducedMotion()
   const isDark = useIsDarkTheme()
@@ -252,6 +256,41 @@ export default function TechLogoLoop() {
   )
 
   if (activeLogos.length === 0) return null
+
+  if (variant === 'bento') {
+    const fadeColor = isDark ? '#141414' : '#F5F1E8'
+    return shouldReduceMotion ? (
+      <ul className="bento-driver-static-list">
+        {activeLogos.map((item) => (
+          <li
+            className="bento-driver-static-item"
+            key={item.id}
+            style={{ '--logo-hover-color': item.hoverColor } as React.CSSProperties}
+          >
+            <span className="tech-logo-icon">{item.icon}</span>
+            <span className="tech-logo-name">{item.title}</span>
+          </li>
+        ))}
+      </ul>
+    ) : (
+      <div className="bento-driver-marquee">
+        <LogoLoop
+          ariaLabel="Core technologies"
+          direction="left"
+          fadeOut
+          fadeOutColor={fadeColor}
+          fadeOutWidth={40}
+          gap={28}
+          logoHeight={20}
+          logos={logoItems}
+          muted={0.78}
+          pauseOnHover
+          scaleOnHover
+          speed={32}
+        />
+      </div>
+    )
+  }
 
   return (
     <section

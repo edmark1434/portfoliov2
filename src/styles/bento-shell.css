@@ -1,0 +1,1887 @@
+/* ==========================================================================
+   Swiss Editorial Sidebar App-Shell, Bento Overview, Auth & Loader
+   Mapped strictly to the existing Swiss tokens in globals.css:
+   --swiss-white, --swiss-paper, --swiss-black, --swiss-tan, --swiss-rule,
+   --swiss-text, --swiss-button-hover, --font-sans, --font-mono
+   ========================================================================== */
+
+.portfolio-shell {
+  display: flex;
+  min-height: 100dvh;
+  background: var(--swiss-white);
+  color: var(--swiss-black);
+  font-family: var(--font-sans);
+}
+
+.portfolio-shell h1,
+.portfolio-shell h2,
+.portfolio-shell h3,
+.admin-login-shell h1 {
+  font-family: var(--font-sans);
+  color: var(--swiss-black);
+}
+
+/* ---------------- Mobile Top Bar & Drawer ---------------- */
+.portfolio-mobile-bar {
+  display: none;
+}
+
+.portfolio-drawer-backdrop {
+  display: none;
+}
+
+/* ---------------- Persistent Left Sidebar ---------------- */
+.portfolio-sidebar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  width: 248px;
+  flex: none;
+  height: 100dvh;
+  overflow-y: auto;
+  padding: 1.5rem 1.15rem 1.25rem;
+  background: var(--swiss-paper);
+  border-right: 1px solid var(--swiss-rule);
+}
+
+.portfolio-sidebar-identity {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding-bottom: 1.1rem;
+  border-bottom: 1px solid var(--swiss-rule);
+}
+
+.portfolio-sidebar-avatar-link {
+  display: block;
+  width: 72px;
+  height: 72px;
+  border-radius: 0;
+  overflow: hidden;
+  border: 1px solid var(--swiss-black);
+  background: var(--swiss-white);
+}
+
+.portfolio-sidebar-avatar {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.portfolio-sidebar-name-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-top: 0.8rem;
+}
+
+.portfolio-sidebar-name {
+  font-size: 1rem;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  color: var(--swiss-black);
+  text-decoration: none;
+}
+
+.portfolio-verified-icon {
+  color: var(--swiss-tan);
+  flex: none;
+}
+
+.portfolio-sidebar-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  margin: 0.25rem 0 0;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.04em;
+  color: var(--swiss-text);
+}
+
+.portfolio-sidebar-loc {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+}
+
+.portfolio-sidebar-icon-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-top: 0.9rem;
+}
+
+.portfolio-circle-btn,
+.portfolio-sidebar-icon-row .theme-toggle {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 0;
+  border: 1px solid var(--swiss-rule);
+  background: var(--swiss-white);
+  color: var(--swiss-black);
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease;
+}
+
+.portfolio-circle-btn:hover,
+.portfolio-sidebar-icon-row .theme-toggle:hover {
+  background: var(--swiss-black);
+  border-color: var(--swiss-black);
+  color: var(--swiss-white);
+}
+
+/* Primary Nav */
+.portfolio-sidebar-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  margin-top: 1rem;
+  flex: 1 1 auto;
+}
+
+.portfolio-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-height: 40px;
+  padding: 0.45rem 0.75rem;
+  border-radius: 0;
+  border-left: 2px solid transparent;
+  font-size: 0.8125rem;
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--swiss-text);
+  text-decoration: none;
+  transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease;
+}
+
+.portfolio-nav-item:hover {
+  background: var(--swiss-white);
+  color: var(--swiss-black);
+  border-left-color: var(--swiss-rule);
+}
+
+.portfolio-nav-item.is-active {
+  background: var(--swiss-white);
+  color: var(--swiss-black);
+  font-weight: 500;
+  border-left-color: var(--swiss-tan);
+  box-shadow: inset 0 0 0 1px var(--swiss-rule);
+}
+
+.portfolio-nav-item.is-active .portfolio-nav-icon {
+  color: var(--swiss-tan);
+}
+
+.portfolio-nav-label {
+  flex: 1 1 auto;
+}
+
+.portfolio-nav-badge {
+  padding: 0.1rem 0.4rem;
+  border-radius: 0;
+  border: 1px solid var(--swiss-rule);
+  background: var(--swiss-paper);
+  color: var(--swiss-black);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 500;
+}
+
+/* Sidebar Footer */
+.portfolio-sidebar-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  padding-top: 0.9rem;
+  margin-top: 0.75rem;
+  border-top: 1px solid var(--swiss-rule);
+}
+
+.portfolio-cv-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 40px;
+  padding: 0.55rem 0.85rem;
+  border-radius: 0;
+  border: 1px solid var(--swiss-black);
+  background: var(--swiss-black);
+  color: var(--swiss-white);
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  text-decoration: none;
+  transition: background-color 180ms ease, color 180ms ease, border-color 180ms ease;
+}
+
+.portfolio-cv-btn:hover {
+  background: var(--swiss-button-hover);
+  border-color: var(--swiss-button-hover);
+}
+
+.portfolio-sidebar-copyright {
+  margin: 0;
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  color: var(--swiss-text);
+}
+
+/* ---------------- Main Workspace Pane ---------------- */
+.portfolio-shell-main {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--swiss-white);
+}
+
+.portfolio-subpage-bar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.85rem 2rem;
+  background: var(--swiss-white);
+  border-bottom: 1px solid var(--swiss-rule);
+}
+
+.portfolio-back-overview {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.42rem 0.85rem;
+  border-radius: 0;
+  border: 1px solid var(--swiss-black);
+  background: transparent;
+  color: var(--swiss-black);
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-decoration: none;
+  transition: background-color 180ms ease, color 180ms ease, border-color 180ms ease;
+}
+
+.portfolio-back-overview:hover {
+  background: var(--swiss-black);
+  color: var(--swiss-white);
+}
+
+.portfolio-subpage-crumb {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--swiss-text);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* Subpage padding normalization inside sidebar shell */
+.portfolio-shell-main .swiss-grid {
+  max-width: 68rem;
+  padding: 2.5rem 2rem;
+}
+
+.portfolio-shell-main .page-wrap.page-hero {
+  max-width: 68rem;
+  margin: 0 auto;
+  padding: 3rem 2rem;
+}
+
+/* ---------------- Single-Viewport Bento Home ---------------- */
+.bento-home {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.95rem;
+  min-height: 100dvh;
+  max-width: 78rem;
+  width: 100%;
+  margin: 0 auto;
+  padding: 1.35rem 2rem 1.5rem;
+  overflow: hidden;
+}
+
+.bento-canvas-rings {
+  position: absolute;
+  inset: -110px -70px auto auto;
+  width: 380px;
+  height: 380px;
+  border-radius: 0;
+  border: 1px solid var(--swiss-rule);
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+.bento-canvas-rings::after {
+  content: '';
+  position: absolute;
+  inset: 42px;
+  border: 1px solid var(--swiss-rule);
+}
+
+/* Top Hero Header Row */
+.bento-hero-bar {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1.5rem;
+  padding-bottom: 0.85rem;
+  border-bottom: 1px solid var(--swiss-rule);
+}
+
+.bento-hero-copy {
+  min-width: 0;
+  max-width: 46rem;
+}
+
+.bento-hero-title {
+  margin: 0;
+  font-size: clamp(1.65rem, 2.75vw, 2.4rem);
+  font-weight: 300;
+  line-height: 1.1;
+  letter-spacing: -0.015em;
+  color: var(--swiss-black);
+}
+
+.bento-hero-subtitle {
+  margin: 0.4rem 0 0;
+  font-size: 0.95rem;
+  line-height: 1.45;
+  color: var(--swiss-text);
+  max-width: 44rem;
+}
+
+.bento-hero-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex: none;
+}
+
+.bento-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 42px;
+  padding: 0.55rem 1.15rem;
+  border-radius: 0;
+  border: 1px solid var(--swiss-black);
+  background: var(--swiss-black);
+  color: var(--swiss-white);
+  font-size: 0.78rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 180ms ease, color 180ms ease, border-color 180ms ease;
+}
+
+.bento-pill-btn:hover {
+  background: var(--swiss-button-hover);
+  border-color: var(--swiss-button-hover);
+}
+
+.bento-pill-btn--ghost {
+  background: transparent;
+  color: var(--swiss-black);
+  border-color: var(--swiss-black);
+}
+
+.bento-pill-btn--ghost:hover {
+  background: var(--swiss-black);
+  color: var(--swiss-white);
+  border-color: var(--swiss-black);
+}
+
+/* Daily Drivers Strip */
+.bento-drivers-strip {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 1.1rem;
+  padding: 0.55rem 1rem;
+  border-radius: 0;
+  background: var(--swiss-paper);
+  border: 1px solid var(--swiss-rule);
+}
+
+.bento-drivers-label {
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  padding-right: 1rem;
+  border-right: 1px solid var(--swiss-rule);
+}
+
+.bento-drivers-kicker {
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--swiss-tan);
+}
+
+.bento-drivers-label strong {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--swiss-black);
+}
+
+.bento-drivers-track {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.bento-driver-marquee .tech-loop-item {
+  gap: 0.45rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--swiss-black);
+}
+
+.bento-driver-marquee .tech-logo-icon {
+  width: 18px;
+  height: 18px;
+}
+
+.bento-driver-static-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bento-driver-static-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--swiss-black);
+}
+
+/* Outer Swiss Paper Bento Frame */
+.bento-frame {
+  position: relative;
+  z-index: 1;
+  padding: 0.85rem;
+  border-radius: 0;
+  background: var(--swiss-paper);
+  border: 1px solid var(--swiss-rule);
+}
+
+.bento-grid {
+  display: grid;
+  grid-template-columns: 270px repeat(3, minmax(0, 1fr));
+  grid-template-rows: auto auto;
+  gap: 0.85rem;
+}
+
+.bento-card {
+  display: flex;
+  flex-direction: column;
+  padding: 1rem 1.05rem;
+  border-radius: 0;
+  background: var(--swiss-white);
+  border: 1px solid var(--swiss-rule);
+  border-top: 2px solid var(--swiss-black);
+  min-width: 0;
+  transition: border-top-color 180ms ease, border-color 180ms ease;
+}
+
+.bento-card:hover {
+  border-top-color: var(--swiss-tan);
+}
+
+/* Grid Placement */
+.bento-card--identity {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.bento-card--projects {
+  grid-column: 2 / span 2;
+  grid-row: 1;
+}
+
+.bento-card--labs {
+  grid-column: 4;
+  grid-row: 1;
+}
+
+.bento-card--focus {
+  grid-column: 2;
+  grid-row: 2;
+}
+
+.bento-card--experience {
+  grid-column: 3;
+  grid-row: 2;
+}
+
+.bento-card--credentials {
+  grid-column: 4;
+  grid-row: 2;
+}
+
+/* Shared Card Header */
+.bento-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+}
+
+.bento-card-title-group {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-width: 0;
+}
+
+.bento-icon-tile {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 0;
+  border: 1px solid var(--swiss-black);
+  background: var(--swiss-black);
+  color: var(--swiss-white);
+  flex: none;
+}
+
+.bento-card-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+  font-size: 0.96rem;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  color: var(--swiss-black);
+}
+
+.bento-count-chip {
+  padding: 0.08rem 0.42rem;
+  border-radius: 0;
+  border: 1px solid var(--swiss-rule);
+  background: var(--swiss-paper);
+  color: var(--swiss-black);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 500;
+}
+
+.bento-card-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  padding-bottom: 1px;
+  border-bottom: 1px solid var(--swiss-black);
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--swiss-black);
+  text-decoration: none;
+  white-space: nowrap;
+  transition: border-color 180ms ease, color 180ms ease;
+}
+
+.bento-card-more:hover {
+  border-bottom-color: var(--swiss-tan);
+}
+
+.bento-card-desc {
+  margin: 0.45rem 0 0.7rem;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  color: var(--swiss-text);
+}
+
+/* 1. Identity Card */
+.bento-identity-top {
+  display: flex;
+  justify-content: center;
+}
+
+.bento-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.28rem 0.65rem;
+  border-radius: 0;
+  border: 1px solid var(--swiss-rule);
+  background: var(--swiss-paper);
+  color: var(--swiss-black);
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bento-status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: var(--swiss-tan);
+  flex: none;
+}
+
+.bento-identity-photo-wrap {
+  position: relative;
+  width: 132px;
+  height: 132px;
+  margin: 0.2rem auto;
+  border-radius: 0;
+  border: 1px solid var(--swiss-black);
+  overflow: hidden;
+  background: var(--swiss-paper);
+}
+
+.bento-identity-photo {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.bento-identity-verified {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-top: 1px solid var(--swiss-rule);
+  border-left: 1px solid var(--swiss-rule);
+  background: var(--swiss-white);
+  color: var(--swiss-tan);
+}
+
+.bento-identity-text {
+  text-align: center;
+}
+
+.bento-identity-greeting {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--swiss-text);
+}
+
+.bento-identity-name {
+  margin: 0.18rem 0 0;
+  font-size: 1.35rem;
+  font-weight: 400;
+  letter-spacing: -0.015em;
+  line-height: 1.15;
+}
+
+.bento-identity-role {
+  margin: 0.35rem 0 0;
+  font-family: var(--font-mono);
+  font-size: 0.69rem;
+  color: var(--swiss-tan);
+  font-weight: 500;
+  letter-spacing: 0.04em;
+}
+
+.bento-identity-bio {
+  margin: 0.5rem 0 0;
+  font-size: 0.78rem;
+  line-height: 1.5;
+  color: var(--swiss-text);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.bento-identity-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 0.65rem;
+  border-top: 1px solid var(--swiss-rule);
+}
+
+.bento-inline-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--swiss-black);
+  text-decoration: none;
+}
+
+.bento-inline-link:hover {
+  color: var(--swiss-tan);
+}
+
+.bento-handle-tag {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  color: var(--swiss-text);
+}
+
+/* 2. Projects Wide Card */
+.bento-projects-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  gap: 0.9rem;
+  height: 100%;
+  align-items: stretch;
+}
+
+.bento-projects-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.bento-project-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.38rem;
+  margin: auto 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bento-project-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.44rem 0.65rem;
+  border-radius: 0;
+  background: var(--swiss-paper);
+  border: 1px solid var(--swiss-rule);
+  text-decoration: none;
+  color: var(--swiss-black);
+  transition: border-color 160ms ease;
+}
+
+.bento-project-row:hover {
+  border-color: var(--swiss-tan);
+}
+
+.bento-project-row-copy {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.bento-project-row-copy strong {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bento-project-row-copy span {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  color: var(--swiss-text);
+  flex: none;
+}
+
+.bento-featured-preview {
+  display: flex;
+  flex-direction: column;
+  border-radius: 0;
+  overflow: hidden;
+  border: 1px solid var(--swiss-rule);
+  background: var(--swiss-paper);
+  text-decoration: none;
+  min-height: 170px;
+  transition: border-color 160ms ease;
+}
+
+.bento-featured-preview:hover {
+  border-color: var(--swiss-tan);
+}
+
+.bento-browser-dots {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.42rem 0.65rem;
+  border-bottom: 1px solid var(--swiss-rule);
+  background: var(--swiss-white);
+}
+
+.bento-browser-dots span {
+  width: 6px;
+  height: 6px;
+  border-radius: 0;
+  background: var(--swiss-grey);
+}
+
+.bento-browser-dots .bento-browser-label {
+  width: auto;
+  height: auto;
+  margin-left: auto;
+  background: transparent;
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--swiss-text);
+}
+
+.bento-featured-media {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 138px;
+  overflow: hidden;
+}
+
+.bento-featured-media img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.bento-featured-overlay {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  height: 100%;
+  padding: 0.8rem;
+  background: linear-gradient(
+    180deg,
+    rgba(10, 10, 10, 0.14) 0%,
+    rgba(10, 10, 10, 0.88) 100%
+  );
+  color: #ffffff;
+}
+
+.bento-featured-tag {
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--swiss-tan);
+}
+
+.bento-featured-overlay strong {
+  margin-top: 0.15rem;
+  font-size: 0.95rem;
+  font-weight: 500;
+}
+
+.bento-featured-overlay p {
+  margin: 0.18rem 0 0;
+  font-size: 0.74rem;
+  line-height: 1.35;
+  color: rgba(255, 255, 255, 0.84);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* 3. Labs & Systems Card */
+.bento-pill-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  margin-top: auto;
+}
+
+.bento-lab-chip {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.7rem;
+  border-radius: 0;
+  background: var(--swiss-paper);
+  border: 1px solid var(--swiss-rule);
+  text-decoration: none;
+  color: var(--swiss-black);
+  transition: border-color 160ms ease;
+}
+
+.bento-lab-chip:hover {
+  border-color: var(--swiss-tan);
+}
+
+.bento-lab-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: var(--swiss-tan);
+  flex: none;
+}
+
+.bento-lab-chip-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 0.8rem;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bento-lab-chip-cat {
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  color: var(--swiss-text);
+}
+
+.bento-empty-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin-top: auto;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--swiss-black);
+  text-decoration: none;
+}
+
+/* 4. Focus & Skills Card */
+.bento-skill-cloud {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.38rem;
+  margin-bottom: 0.75rem;
+}
+
+.bento-skill-chip {
+  padding: 0.24rem 0.55rem;
+  border-radius: 0;
+  background: var(--swiss-paper);
+  border: 1px solid var(--swiss-rule);
+  color: var(--swiss-black);
+  font-family: var(--font-mono);
+  font-size: 0.71rem;
+  font-weight: 400;
+  text-decoration: none;
+  transition: border-color 160ms ease;
+}
+
+.bento-skill-chip:hover {
+  border-color: var(--swiss-tan);
+}
+
+.bento-focus-badge {
+  margin-top: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.45rem 0.85rem;
+  border-radius: 0;
+  border: 1px solid var(--swiss-black);
+  background: var(--swiss-black);
+  color: var(--swiss-white);
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-decoration: none;
+  text-align: center;
+}
+
+/* 5. Experience Numbered List Card */
+.bento-numbered-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.32rem;
+  margin: auto 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bento-numbered-row {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.36rem 0.5rem;
+  border-radius: 0;
+  text-decoration: none;
+  color: var(--swiss-black);
+  background: var(--swiss-paper);
+  border: 1px solid var(--swiss-rule);
+  transition: border-color 160ms ease;
+}
+
+.bento-numbered-row:hover {
+  border-color: var(--swiss-tan);
+}
+
+.bento-numbered-icon {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 0;
+  border: 1px solid var(--swiss-rule);
+  background: var(--swiss-white);
+  color: var(--swiss-tan);
+  flex: none;
+}
+
+.bento-numbered-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.bento-numbered-copy strong {
+  font-size: 0.78rem;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bento-numbered-copy small {
+  font-size: 0.69rem;
+  color: var(--swiss-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bento-numbered-index {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  color: var(--swiss-text);
+  flex: none;
+}
+
+/* 6. Certificates / Articles Card */
+.bento-cert-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  margin-top: auto;
+}
+
+.bento-cert-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  padding: 0.52rem 0.68rem;
+  border-radius: 0;
+  border: 1px solid var(--swiss-rule);
+  background: var(--swiss-paper);
+  text-align: left;
+  text-decoration: none;
+  color: var(--swiss-black);
+  cursor: pointer;
+  transition: border-color 160ms ease;
+}
+
+.bento-cert-item:hover {
+  border-color: var(--swiss-tan);
+}
+
+.bento-cert-item-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  gap: 0.4rem;
+}
+
+.bento-cert-cat {
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--swiss-text);
+}
+
+.bento-cert-badge {
+  padding: 0.08rem 0.4rem;
+  border-radius: 0;
+  border: 1px solid var(--swiss-rule);
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  font-weight: 500;
+  background: var(--swiss-white);
+  color: var(--swiss-text);
+}
+
+.bento-cert-badge.is-verified {
+  border-color: var(--swiss-tan);
+  color: var(--swiss-black);
+}
+
+.bento-cert-title {
+  margin-top: 0.22rem;
+  font-size: 0.79rem;
+  font-weight: 500;
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.bento-cert-issuer {
+  margin-top: 0.12rem;
+  font-size: 0.7rem;
+  color: var(--swiss-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+/* ---------------- Admin Login, Turnstile & Session Gate ---------------- */
+.admin-auth-gate,
+.admin-login-shell {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 1.5rem;
+  background: var(--swiss-white);
+  color: var(--swiss-black);
+  font-family: var(--font-sans);
+}
+
+.admin-auth-gate-card,
+.admin-login-frame {
+  width: 100%;
+  max-width: 440px;
+  padding: 2rem;
+  border-radius: 0;
+  background: var(--swiss-paper);
+  border: 1px solid var(--swiss-rule);
+  border-top: 2px solid var(--swiss-black);
+}
+
+.admin-auth-gate-card {
+  text-align: center;
+}
+
+.admin-auth-badge,
+.admin-login-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 0;
+  border: 1px solid var(--swiss-black);
+  background: var(--swiss-black);
+  color: var(--swiss-white);
+}
+
+.admin-auth-gate-title {
+  margin: 0.9rem 0 0.25rem;
+  font-size: 1.05rem;
+  font-weight: 500;
+}
+
+.admin-auth-gate-sub {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--swiss-text);
+}
+
+.admin-login-header {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+}
+
+.admin-login-eyebrow {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--swiss-tan);
+}
+
+.admin-login-title {
+  margin: 0.15rem 0 0;
+  font-size: 1.45rem;
+  font-weight: 300;
+  letter-spacing: -0.015em;
+}
+
+.admin-login-subtitle {
+  margin: 0.85rem 0 1.35rem;
+  font-size: 0.875rem;
+  line-height: 1.55;
+  color: var(--swiss-text);
+}
+
+.admin-login-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.admin-login-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.admin-login-field label {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--swiss-black);
+}
+
+.admin-login-field input {
+  width: 100%;
+  min-height: 44px;
+  padding: 0.65rem 0.85rem;
+  border-radius: 0;
+  border: 1px solid var(--swiss-rule);
+  background: var(--swiss-white);
+  color: var(--swiss-black);
+  font-family: inherit;
+  font-size: 0.9375rem;
+}
+
+.admin-login-field input:focus-visible {
+  outline: 2px solid var(--swiss-black);
+  outline-offset: 2px;
+}
+
+.admin-login-password-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.admin-login-password-wrap input {
+  padding-right: 2.75rem;
+}
+
+.admin-login-toggle-pw {
+  position: absolute;
+  right: 0.35rem;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--swiss-text);
+  cursor: pointer;
+}
+
+.admin-login-toggle-pw:hover {
+  color: var(--swiss-black);
+  background: var(--swiss-paper);
+}
+
+.admin-login-remember {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-size: 0.84rem;
+  color: var(--swiss-text);
+  cursor: pointer;
+}
+
+.admin-login-remember input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--swiss-black);
+}
+
+/* Turnstile Widget Slot */
+.admin-turnstile-slot {
+  min-height: 65px;
+  display: flex;
+  align-items: center;
+}
+
+.admin-turnstile-status {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--swiss-text);
+}
+
+.admin-login-alert {
+  padding: 0.75rem 0.9rem;
+  border-radius: 0;
+  border: 1px solid var(--swiss-tan);
+  border-left: 3px solid var(--swiss-tan);
+  background: var(--swiss-white);
+  color: var(--swiss-black);
+  font-size: 0.84rem;
+  line-height: 1.45;
+}
+
+.admin-login-submit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  min-height: 46px;
+  padding: 0.75rem 1.25rem;
+  border: 1px solid var(--swiss-black);
+  border-radius: 0;
+  background: var(--swiss-black);
+  color: var(--swiss-white);
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background-color 180ms ease, opacity 180ms ease;
+}
+
+.admin-login-submit:hover:not(:disabled) {
+  background: var(--swiss-button-hover);
+}
+
+.admin-login-submit:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.admin-login-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 1.35rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--swiss-rule);
+}
+
+.admin-login-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--swiss-text);
+  text-decoration: none;
+}
+
+.admin-login-back:hover {
+  color: var(--swiss-black);
+}
+
+.admin-login-security-note {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  color: var(--swiss-text);
+}
+
+/* ---------------- Enhanced Swiss Architectural Loader ---------------- */
+.portfolio-loader-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 150;
+  display: grid;
+  place-items: center;
+  padding: 1.5rem;
+  background: var(--swiss-white);
+  color: var(--swiss-black);
+  overflow: hidden;
+  will-change: transform, opacity;
+}
+
+.portfolio-loader-grid-bg {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.25;
+  background-image:
+    linear-gradient(to right, var(--swiss-rule) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--swiss-rule) 1px, transparent 1px);
+  background-size: 64px 64px;
+}
+
+.portfolio-loader-corner {
+  position: absolute;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--swiss-text);
+  pointer-events: none;
+}
+
+.portfolio-loader-corner--tl {
+  top: 1.5rem;
+  left: 1.75rem;
+}
+
+.portfolio-loader-corner--tr {
+  top: 1.5rem;
+  right: 1.75rem;
+}
+
+.portfolio-loader-corner--bl {
+  bottom: 1.5rem;
+  left: 1.75rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.portfolio-loader-corner--br {
+  bottom: 1.5rem;
+  right: 1.75rem;
+  color: var(--swiss-black);
+  font-weight: 600;
+}
+
+.portfolio-loader-status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: var(--swiss-tan);
+}
+
+.portfolio-loader-stage {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.75rem;
+  width: 100%;
+  max-width: 340px;
+  text-align: center;
+}
+
+.portfolio-loader-frame {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 108px;
+  height: 108px;
+  background: var(--swiss-paper);
+  border: 1px solid var(--swiss-rule);
+}
+
+.portfolio-loader-trace {
+  position: absolute;
+  inset: -1px;
+  width: calc(100% + 2px);
+  height: calc(100% + 2px);
+  pointer-events: none;
+}
+
+.portfolio-loader-emblem-box {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 62px;
+  height: 62px;
+  overflow: hidden;
+  border: 1px solid var(--swiss-rule);
+  background: var(--swiss-white);
+}
+
+.portfolio-loader-brand {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.portfolio-loader-name {
+  font-size: 1rem;
+  font-weight: 400;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--swiss-black);
+}
+
+.portfolio-loader-sub {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--swiss-text);
+}
+
+.portfolio-loader-meter {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.portfolio-loader-track {
+  width: 100%;
+  height: 2px;
+  background: var(--swiss-rule);
+  overflow: hidden;
+}
+
+.portfolio-loader-bar {
+  width: 100%;
+  height: 100%;
+  background: var(--swiss-tan);
+  transform-origin: left center;
+  will-change: transform;
+}
+
+.portfolio-loader-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--swiss-text);
+}
+
+.portfolio-loader-counter {
+  color: var(--swiss-black);
+  font-weight: 600;
+}
+
+/* ---------------- Responsive Breakpoints ---------------- */
+@media (max-width: 1240px) {
+  .bento-grid {
+    grid-template-columns: 240px repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 1080px) {
+  .bento-home {
+    justify-content: flex-start;
+    padding: 1.25rem;
+  }
+
+  .bento-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto;
+  }
+
+  .bento-card--identity,
+  .bento-card--projects,
+  .bento-card--labs,
+  .bento-card--focus,
+  .bento-card--experience,
+  .bento-card--credentials {
+    grid-column: auto;
+    grid-row: auto;
+  }
+
+  .bento-card--projects {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 900px) {
+  .portfolio-shell {
+    flex-direction: column;
+  }
+
+  .portfolio-mobile-bar {
+    position: sticky;
+    top: 0;
+    z-index: 45;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.65rem 1rem;
+    background: var(--swiss-paper);
+    border-bottom: 1px solid var(--swiss-rule);
+  }
+
+  .portfolio-mobile-menu-btn {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 0;
+    border: 1px solid var(--swiss-rule);
+    background: var(--swiss-white);
+    color: var(--swiss-black);
+    cursor: pointer;
+  }
+
+  .portfolio-mobile-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    font-size: 0.92rem;
+    font-weight: 500;
+    color: var(--swiss-black);
+    text-decoration: none;
+    min-width: 0;
+  }
+
+  .portfolio-mobile-avatar {
+    width: 28px;
+    height: 28px;
+    border-radius: 0;
+    border: 1px solid var(--swiss-black);
+    object-fit: cover;
+  }
+
+  .portfolio-mobile-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+  }
+
+  .portfolio-mobile-actions .theme-toggle {
+    width: 36px;
+    height: 36px;
+    border-radius: 0;
+    border-color: var(--swiss-rule);
+  }
+
+  .portfolio-mobile-cta {
+    padding: 0.45rem 0.75rem;
+    border-radius: 0;
+    border: 1px solid var(--swiss-black);
+    background: var(--swiss-black);
+    color: var(--swiss-white);
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+
+  .portfolio-drawer-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 48;
+    border: 0;
+    background: rgba(0, 0, 0, 0.58);
+  }
+
+  .portfolio-sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 50;
+    transform: translateX(-100%);
+    transition: transform 200ms ease;
+  }
+
+  .portfolio-sidebar.is-open {
+    transform: translateX(0);
+  }
+
+  .bento-hero-bar {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .bento-drivers-strip {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.5rem;
+  }
+
+  .bento-drivers-label {
+    padding-right: 0;
+    padding-bottom: 0.45rem;
+    border-right: 0;
+    border-bottom: 1px solid var(--swiss-rule);
+  }
+}
+
+@media (max-width: 640px) {
+  .bento-home {
+    padding: 1rem;
+  }
+
+  .bento-grid,
+  .bento-projects-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .bento-card--projects {
+    grid-column: auto;
+  }
+
+  .portfolio-subpage-bar {
+    padding: 0.75rem 1rem;
+  }
+
+  .portfolio-shell-main .swiss-grid {
+    padding: 1.75rem 1rem;
+  }
+
+  .portfolio-loader-corner {
+    font-size: 0.62rem;
+  }
+
+  .portfolio-loader-corner--tl,
+  .portfolio-loader-corner--bl {
+    left: 1rem;
+  }
+
+  .portfolio-loader-corner--tr,
+  .portfolio-loader-corner--br {
+    right: 1rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .portfolio-sidebar,
+  .portfolio-circle-btn,
+  .bento-pill-btn,
+  .bento-featured-preview,
+  .bento-card {
+    transition: none;
+  }
+}
+
+/* ---------------- Admin Security Password Toggle & Account Summary ---------------- */
+.admin-account-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.5rem;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--admin-border);
+  background: var(--admin-bg);
+}
+
+.admin-account-summary-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.admin-account-summary-item small {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--admin-muted);
+}
+
+.admin-account-summary-item strong {
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: var(--admin-ink);
+}
+
+.admin-password-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.admin-password-wrap input {
+  width: 100%;
+  padding-right: 2.75rem;
+}
+
+.admin-password-toggle {
+  position: absolute;
+  right: 0.35rem;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--admin-muted);
+  cursor: pointer;
+}
+
+.admin-password-toggle:hover {
+  color: var(--admin-ink);
+  background: var(--admin-surface);
+}
+
+.admin-password-toggle:focus-visible {
+  outline: 2px solid var(--admin-ink);
+  outline-offset: 2px;
+}
+
+.portfolio-loader-shape-bg {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.admin-loader-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.65rem;
+  margin-top: 0.35rem;
+}

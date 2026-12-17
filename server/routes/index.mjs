@@ -1,5 +1,14 @@
 import { getAdminBootstrap } from '../controllers/admin.controller.mjs'
 import {
+  changePasswordHandler,
+  loginHandler,
+  logoutHandler,
+  revokeOtherSessionsHandler,
+  securityOverviewHandler,
+  sessionHandler,
+  updateAccountHandler,
+} from '../controllers/auth.controller.mjs'
+import {
   getPublicArticleDetail,
   getPublicLabDetail,
   getPublicPortfolio,
@@ -59,7 +68,7 @@ import {
   updateSkillHandler,
 } from '../controllers/skills.controller.mjs'
 
-function compileRoute(method, pattern, handler) {
+function compileRoute(method, pattern, handler, options = {}) {
   const paramNames = []
   const regexSource = pattern.replace(/:([a-zA-Z0-9_]+)/g, (_m, name) => {
     paramNames.push(name)
@@ -67,72 +76,144 @@ function compileRoute(method, pattern, handler) {
   })
   return {
     method,
+    pattern,
     regex: new RegExp(`^${regexSource}$`),
     paramNames,
     handler,
+    auth: options.auth || 'public',
   }
 }
 
 export const routes = [
-  // Health, Public Portfolio & Admin Bootstrap
+  // Health & Public Portfolio
   compileRoute('GET', '/api/health', getHealth),
   compileRoute('GET', '/api/portfolio', getPublicPortfolio),
   compileRoute('GET', '/api/portfolio/projects/:slug', getPublicProjectDetail),
   compileRoute('GET', '/api/portfolio/labs/:slug', getPublicLabDetail),
   compileRoute('GET', '/api/portfolio/articles/:slug', getPublicArticleDetail),
-  compileRoute('GET', '/api/admin/bootstrap', getAdminBootstrap),
+
+  // Admin Authentication (public endpoints) & Protected Admin Security / Bootstrap
+  compileRoute('POST', '/api/admin/auth/login', loginHandler),
+  compileRoute('GET', '/api/admin/auth/session', sessionHandler),
+  compileRoute('POST', '/api/admin/auth/logout', logoutHandler),
+  compileRoute('GET', '/api/admin/security/overview', securityOverviewHandler, {
+    auth: 'admin',
+  }),
+  compileRoute(
+    'POST',
+    '/api/admin/auth/change-password',
+    changePasswordHandler,
+    { auth: 'admin' },
+  ),
+  compileRoute(
+    'POST',
+    '/api/admin/auth/update-account',
+    updateAccountHandler,
+    { auth: 'admin' },
+  ),
+  compileRoute(
+    'POST',
+    '/api/admin/auth/revoke-other-sessions',
+    revokeOtherSessionsHandler,
+    { auth: 'admin' },
+  ),
+  compileRoute('GET', '/api/admin/bootstrap', getAdminBootstrap, {
+    auth: 'admin',
+  }),
 
   // Projects
-  compileRoute('POST', '/api/projects', createProjectHandler),
-  compileRoute('PATCH', '/api/projects/:id', updateProjectHandler),
-  compileRoute('DELETE', '/api/projects/:id', deleteProjectHandler),
+  compileRoute('POST', '/api/projects', createProjectHandler, { auth: 'admin' }),
+  compileRoute('PATCH', '/api/projects/:id', updateProjectHandler, {
+    auth: 'admin',
+  }),
+  compileRoute('DELETE', '/api/projects/:id', deleteProjectHandler, {
+    auth: 'admin',
+  }),
 
   // Experiences
-  compileRoute('POST', '/api/experiences', createExperienceHandler),
-  compileRoute('PATCH', '/api/experiences/:id', updateExperienceHandler),
-  compileRoute('DELETE', '/api/experiences/:id', deleteExperienceHandler),
+  compileRoute('POST', '/api/experiences', createExperienceHandler, {
+    auth: 'admin',
+  }),
+  compileRoute('PATCH', '/api/experiences/:id', updateExperienceHandler, {
+    auth: 'admin',
+  }),
+  compileRoute('DELETE', '/api/experiences/:id', deleteExperienceHandler, {
+    auth: 'admin',
+  }),
 
   // Education
-  compileRoute('POST', '/api/education', createEducationHandler),
-  compileRoute('PATCH', '/api/education/:id', updateEducationHandler),
-  compileRoute('DELETE', '/api/education/:id', deleteEducationHandler),
+  compileRoute('POST', '/api/education', createEducationHandler, {
+    auth: 'admin',
+  }),
+  compileRoute('PATCH', '/api/education/:id', updateEducationHandler, {
+    auth: 'admin',
+  }),
+  compileRoute('DELETE', '/api/education/:id', deleteEducationHandler, {
+    auth: 'admin',
+  }),
 
   // Skills
-  compileRoute('POST', '/api/skills', createSkillHandler),
-  compileRoute('PATCH', '/api/skills/:id', updateSkillHandler),
-  compileRoute('DELETE', '/api/skills/:id', deleteSkillHandler),
+  compileRoute('POST', '/api/skills', createSkillHandler, { auth: 'admin' }),
+  compileRoute('PATCH', '/api/skills/:id', updateSkillHandler, {
+    auth: 'admin',
+  }),
+  compileRoute('DELETE', '/api/skills/:id', deleteSkillHandler, {
+    auth: 'admin',
+  }),
 
   // Labs
-  compileRoute('POST', '/api/labs', createLabHandler),
-  compileRoute('PATCH', '/api/labs/:id', updateLabHandler),
-  compileRoute('DELETE', '/api/labs/:id', deleteLabHandler),
+  compileRoute('POST', '/api/labs', createLabHandler, { auth: 'admin' }),
+  compileRoute('PATCH', '/api/labs/:id', updateLabHandler, { auth: 'admin' }),
+  compileRoute('DELETE', '/api/labs/:id', deleteLabHandler, { auth: 'admin' }),
 
   // Articles
-  compileRoute('POST', '/api/articles', createArticleHandler),
-  compileRoute('PATCH', '/api/articles/:id', updateArticleHandler),
-  compileRoute('DELETE', '/api/articles/:id', deleteArticleHandler),
+  compileRoute('POST', '/api/articles', createArticleHandler, { auth: 'admin' }),
+  compileRoute('PATCH', '/api/articles/:id', updateArticleHandler, {
+    auth: 'admin',
+  }),
+  compileRoute('DELETE', '/api/articles/:id', deleteArticleHandler, {
+    auth: 'admin',
+  }),
 
   // Certificates
   compileRoute('GET', '/api/certificates', listPublicCertificatesHandler),
-  compileRoute('POST', '/api/certificates', createCertificateHandler),
-  compileRoute('PATCH', '/api/certificates/:id', updateCertificateHandler),
-  compileRoute('DELETE', '/api/certificates/:id', deleteCertificateHandler),
+  compileRoute('POST', '/api/certificates', createCertificateHandler, {
+    auth: 'admin',
+  }),
+  compileRoute('PATCH', '/api/certificates/:id', updateCertificateHandler, {
+    auth: 'admin',
+  }),
+  compileRoute('DELETE', '/api/certificates/:id', deleteCertificateHandler, {
+    auth: 'admin',
+  }),
 
   // Media
   compileRoute('GET', '/api/profile/photo/:id', getProfilePhotoHandler),
-  compileRoute('POST', '/api/media/upload-url', createMediaUploadUrlHandler),
-  compileRoute('POST', '/api/media', createMediaHandler),
-  compileRoute('PATCH', '/api/media/:id', updateMediaHandler),
-  compileRoute('DELETE', '/api/media/:id', deleteMediaHandler),
+  compileRoute('POST', '/api/media/upload-url', createMediaUploadUrlHandler, {
+    auth: 'admin',
+  }),
+  compileRoute('POST', '/api/media', createMediaHandler, { auth: 'admin' }),
+  compileRoute('PATCH', '/api/media/:id', updateMediaHandler, {
+    auth: 'admin',
+  }),
+  compileRoute('DELETE', '/api/media/:id', deleteMediaHandler, {
+    auth: 'admin',
+  }),
 
   // Messages
   compileRoute('POST', '/api/messages', createMessageHandler),
-  compileRoute('PATCH', '/api/messages/:id', updateMessageHandler),
-  compileRoute('DELETE', '/api/messages/:id', deleteMessageHandler),
+  compileRoute('PATCH', '/api/messages/:id', updateMessageHandler, {
+    auth: 'admin',
+  }),
+  compileRoute('DELETE', '/api/messages/:id', deleteMessageHandler, {
+    auth: 'admin',
+  }),
 
   // Profile & Website Settings
-  compileRoute('PUT', '/api/profile', updateProfileHandler),
-  compileRoute('PUT', '/api/settings', updateSettingsHandler),
+  compileRoute('PUT', '/api/profile', updateProfileHandler, { auth: 'admin' }),
+  compileRoute('PUT', '/api/settings', updateSettingsHandler, {
+    auth: 'admin',
+  }),
 ]
 
 export function matchRoute(method, pathname) {
@@ -144,7 +225,7 @@ export function matchRoute(method, pathname) {
     route.paramNames.forEach((name, idx) => {
       params[name] = decodeURIComponent(match[idx + 1])
     })
-    return { handler: route.handler, params }
+    return { handler: route.handler, params, auth: route.auth }
   }
   return null
 }

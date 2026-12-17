@@ -1083,6 +1083,7 @@ export type DbSyncStatus = 'connecting' | 'connected' | 'offline'
 type AdminContextValue = {
   state: AdminState
   dbStatus: DbSyncStatus
+  dbError: string | null
   syncFromDatabase: () => Promise<void>
   createProject: (
     project: Omit<AdminProject, 'id' | 'updatedAt'>,
@@ -1185,8 +1186,12 @@ function nowLabel() {
   return `Just now · ${hh}:${mm}`
 }
 
-export function AdminStoreProvider({ children }: PropsWithChildren) {
+export function AdminStoreProvider({
+  children,
+  onUnauthorized,
+}: PropsWithChildren<{ onUnauthorized?: () => void }>) {
   const [dbStatus, setDbStatus] = useState<DbSyncStatus>('connecting')
+  const [dbError, setDbError] = useState<string | null>(null)
   const [state, setState] = useState<AdminState>(() => {
     try {
       const saved = window.localStorage.getItem(STORAGE_KEY)
@@ -1214,6 +1219,7 @@ export function AdminStoreProvider({ children }: PropsWithChildren) {
     settingsMap: Record<string, unknown>
   }) {
     setDbStatus('connected')
+    setDbError(null)
     setState((prev) => {
       const nextProjects = d.projects
       const nextExperiences = d.experiences
@@ -1257,10 +1263,17 @@ export function AdminStoreProvider({ children }: PropsWithChildren) {
   }
 
   async function syncFromDatabase() {
+    setDbStatus('connecting')
+    setDbError(null)
     const res = await apiRequest<Parameters<typeof applyBootstrapData>[0]>(
       '/api/admin/bootstrap',
     )
     if (!res.ok) {
+      if (res.status === 401) {
+        onUnauthorized?.()
+        return
+      }
+      setDbError(res.error || 'Could not connect to PostgreSQL.')
       setDbStatus('offline')
       return
     }
@@ -1274,6 +1287,11 @@ export function AdminStoreProvider({ children }: PropsWithChildren) {
     ).then((res) => {
       if (cancelled) return
       if (!res.ok) {
+        if (res.status === 401) {
+          onUnauthorized?.()
+          return
+        }
+        setDbError(res.error || 'Could not connect to PostgreSQL.')
         setDbStatus('offline')
         return
       }
@@ -1282,7 +1300,7 @@ export function AdminStoreProvider({ children }: PropsWithChildren) {
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [onUnauthorized])
 
   useEffect(() => {
     try {
@@ -2303,6 +2321,7 @@ export function AdminStoreProvider({ children }: PropsWithChildren) {
       value={{
         state,
         dbStatus,
+        dbError,
         syncFromDatabase,
         createProject,
         updateProject,

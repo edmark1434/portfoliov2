@@ -34,6 +34,7 @@ export async function apiRequest<T>(
   try {
     const response = await fetch(path, {
       ...fetchOptions,
+      credentials: 'same-origin',
       signal: controller.signal,
       headers: {
         'Content-Type': 'application/json',
