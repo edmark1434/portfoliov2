@@ -55,6 +55,7 @@ export type Project = {
   architecture?: {
     summary: string
     layers: ArchitectureLayer[]
+    image?: string
   }
   features?: ProjectFeature[]
   challenges?: ProjectChallenge[]

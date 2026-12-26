@@ -35,8 +35,28 @@ export default function ProjectDetailPage() {
     .filter((item) => item.id !== project.id)
     .slice(0, 3)
 
-  const sections: DetailSection[] = [
+  const sections: DetailSection[] = []
+
+  const overviewCards = [
     {
+      label: '01 · What',
+      heading: 'What is the project?',
+      text: project.overview.what,
+    },
+    {
+      label: '02 · Why',
+      heading: 'Why was it created?',
+      text: project.overview.why,
+    },
+    {
+      label: '03 · Who',
+      heading: 'Who is it for?',
+      text: project.overview.who,
+    },
+  ].filter((card) => Boolean(card.text?.trim()))
+
+  if (overviewCards.length > 0) {
+    sections.push({
       id: 'overview',
       labelledBy: 'overview-heading',
       content: (
@@ -46,26 +66,21 @@ export default function ProjectDetailPage() {
             <h2 id="overview-heading">Context and purpose.</h2>
           </header>
           <div className="detail-overview-grid">
-            <article className="card">
-              <span className="mono-label">01 · What</span>
-              <h3>What is the project?</h3>
-              <p>{project.overview.what}</p>
-            </article>
-            <article className="card">
-              <span className="mono-label">02 · Why</span>
-              <h3>Why was it created?</h3>
-              <p>{project.overview.why}</p>
-            </article>
-            <article className="card">
-              <span className="mono-label">03 · Who</span>
-              <h3>Who is it for?</h3>
-              <p>{project.overview.who}</p>
-            </article>
+            {overviewCards.map((card) => (
+              <article className="card" key={card.label}>
+                <span className="mono-label">{card.label}</span>
+                <h3>{card.heading}</h3>
+                <p>{card.text}</p>
+              </article>
+            ))}
           </div>
         </div>
       ),
-    },
-    {
+    })
+  }
+
+  if (project.problem?.trim()) {
+    sections.push({
       id: 'problem',
       labelledBy: 'problem-heading',
       content: (
@@ -79,8 +94,11 @@ export default function ProjectDetailPage() {
           </div>
         </div>
       ),
-    },
-    {
+    })
+  }
+
+  if (project.solution?.trim()) {
+    sections.push({
       id: 'solution',
       labelledBy: 'solution-heading',
       content: (
@@ -94,28 +112,34 @@ export default function ProjectDetailPage() {
           </div>
         </div>
       ),
-    },
-    {
+    })
+  }
+
+  if (project.role.title?.trim() || project.role.contributions.length > 0) {
+    sections.push({
       id: 'role',
       labelledBy: 'role-heading',
       content: (
         <div className="swiss-grid detail-split-grid">
           <div className="detail-split-label">
             <p className="eyebrow">My role</p>
-            <h2 id="role-heading">{project.role.title}</h2>
+            <h2 id="role-heading">{project.role.title || 'Project Role'}</h2>
           </div>
           <div className="card detail-split-body">
             <span className="mono-label">Key contributions</span>
             <ul className="detail-bullet-list">
-              {project.role.contributions.map((item) => (
-                <li key={item}>{item}</li>
+              {project.role.contributions.map((item, idx) => (
+                <li key={`${item}-${idx}`}>{item}</li>
               ))}
             </ul>
           </div>
         </div>
       ),
-    },
-    {
+    })
+  }
+
+  if (project.stackGroups.length > 0) {
+    sections.push({
       id: 'stack',
       labelledBy: 'stack-heading',
       content: (
@@ -125,12 +149,15 @@ export default function ProjectDetailPage() {
             <h2 id="stack-heading">Tools and systems used.</h2>
           </header>
           <div className="detail-stack-grid">
-            {project.stackGroups.map((group) => (
-              <div className="card detail-stack-card" key={group.group}>
+            {project.stackGroups.map((group, groupIndex) => (
+              <div
+                className="card detail-stack-card"
+                key={`${group.group}-${groupIndex}`}
+              >
                 <span className="mono-label">{group.group}</span>
                 <ul className="detail-stack-list">
-                  {group.items.map((item) => (
-                    <li key={item}>{item}</li>
+                  {group.items.map((item, itemIndex) => (
+                    <li key={`${item}-${itemIndex}`}>{item}</li>
                   ))}
                 </ul>
               </div>
@@ -138,8 +165,8 @@ export default function ProjectDetailPage() {
           </div>
         </div>
       ),
-    },
-  ]
+    })
+  }
 
   if (project.architecture) {
     const architecture = project.architecture
@@ -151,35 +178,55 @@ export default function ProjectDetailPage() {
           <header className="section-heading">
             <p className="eyebrow">System architecture</p>
             <h2 id="architecture-heading">How the layers connect.</h2>
-            <p className="section-description">{architecture.summary}</p>
+            {architecture.summary && (
+              <p className="section-description">{architecture.summary}</p>
+            )}
           </header>
-          <div
-            aria-label={`${project.title} system architecture diagram`}
-            className="architecture-diagram"
-            role="region"
-          >
-            {architecture.layers.map((layer, index) => (
-              <div className="architecture-layer-wrap" key={layer.label}>
-                <div className="card architecture-layer">
-                  <span className="mono-label">
-                    0{index + 1} · {layer.label}
-                  </span>
-                  <div className="architecture-nodes">
-                    {layer.nodes.map((node) => (
-                      <div className="architecture-node" key={node}>
-                        {node}
-                      </div>
-                    ))}
+          {architecture.image && (
+            <div className="detail-cover">
+              <img
+                alt={`${project.title} system architecture diagram`}
+                decoding="async"
+                loading="lazy"
+                src={architecture.image}
+              />
+            </div>
+          )}
+          {architecture.layers.length > 0 && (
+            <div
+              aria-label={`${project.title} system architecture diagram`}
+              className="architecture-diagram"
+              role="region"
+            >
+              {architecture.layers.map((layer, index) => (
+                <div
+                  className="architecture-layer-wrap"
+                  key={`${layer.label}-${index}`}
+                >
+                  <div className="card architecture-layer">
+                    <span className="mono-label">
+                      0{index + 1} · {layer.label}
+                    </span>
+                    <div className="architecture-nodes">
+                      {layer.nodes.map((node, nodeIndex) => (
+                        <div
+                          className="architecture-node"
+                          key={`${node}-${nodeIndex}`}
+                        >
+                          {node}
+                        </div>
+                      ))}
+                    </div>
                   </div>
+                  {index < architecture.layers.length - 1 && (
+                    <div aria-hidden="true" className="architecture-arrow">
+                      ↓
+                    </div>
+                  )}
                 </div>
-                {index < architecture.layers.length - 1 && (
-                  <div aria-hidden="true" className="architecture-arrow">
-                    ↓
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </div>
       ),
     })
@@ -198,15 +245,20 @@ export default function ProjectDetailPage() {
           </header>
           <div className="detail-features-grid">
             {features.map((feature, index) => (
-              <article className="card detail-feature-card" key={feature.title}>
-                <div className="detail-feature-media">
-                  <img
-                    alt={feature.imageAlt}
-                    decoding="async"
-                    loading="lazy"
-                    src={feature.image}
-                  />
-                </div>
+              <article
+                className="card detail-feature-card"
+                key={`${feature.title}-${index}`}
+              >
+                {feature.image && (
+                  <div className="detail-feature-media">
+                    <img
+                      alt={feature.imageAlt}
+                      decoding="async"
+                      loading="lazy"
+                      src={feature.image}
+                    />
+                  </div>
+                )}
                 <span className="mono-label">Feature 0{index + 1}</span>
                 <h3>{feature.title}</h3>
                 <p>{feature.description}</p>
@@ -231,7 +283,10 @@ export default function ProjectDetailPage() {
           </header>
           <div className="detail-challenges-list">
             {challenges.map((item, index) => (
-              <article className="card detail-challenge-card" key={item.challenge}>
+              <article
+                className="card detail-challenge-card"
+                key={`${item.challenge}-${index}`}
+              >
                 <div className="detail-challenge-col">
                   <span className="mono-label">Challenge 0{index + 1}</span>
                   <h3>{item.challenge}</h3>
@@ -248,25 +303,27 @@ export default function ProjectDetailPage() {
     })
   }
 
-  sections.push({
-    id: 'lessons',
-    labelledBy: 'lessons-heading',
-    content: (
-      <div className="swiss-grid detail-split-grid">
-        <div className="detail-split-label">
-          <p className="eyebrow">What I learned</p>
-          <h2 id="lessons-heading">Technical and teamwork lessons.</h2>
+  if (project.lessons.length > 0) {
+    sections.push({
+      id: 'lessons',
+      labelledBy: 'lessons-heading',
+      content: (
+        <div className="swiss-grid detail-split-grid">
+          <div className="detail-split-label">
+            <p className="eyebrow">What I learned</p>
+            <h2 id="lessons-heading">Technical and teamwork lessons.</h2>
+          </div>
+          <div className="card detail-split-body">
+            <ul className="detail-bullet-list">
+              {project.lessons.map((lesson, idx) => (
+                <li key={`${lesson}-${idx}`}>{lesson}</li>
+              ))}
+            </ul>
+          </div>
         </div>
-        <div className="card detail-split-body">
-          <ul className="detail-bullet-list">
-            {project.lessons.map((lesson) => (
-              <li key={lesson}>{lesson}</li>
-            ))}
-          </ul>
-        </div>
-      </div>
-    ),
-  })
+      ),
+    })
+  }
 
   sections.push({
     id: 'more-projects',

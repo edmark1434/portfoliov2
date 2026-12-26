@@ -207,6 +207,21 @@ export async function getPublicPortfolioData() {
 
   const projects = projectsRes.rows.map((r) => {
     const galleryItems = projectImagesMap.get(r.id) || []
+    const detailContent =
+      r.detail_content && typeof r.detail_content === 'object'
+        ? r.detail_content
+        : {}
+    const challengesText = String(r.challenges || '').trim()
+    const lessonsText = String(r.lessons_learned || '').trim()
+    const challengesAndLessons =
+      challengesText && lessonsText && !challengesText.includes(lessonsText)
+        ? `${challengesText}\n\n${lessonsText}`
+        : challengesText || lessonsText
+    const technologies =
+      Array.isArray(detailContent.technologies) &&
+      detailContent.technologies.length > 0
+        ? detailContent.technologies
+        : projectSkillsMap.get(r.id) || []
     return {
       id: r.id,
       title: r.title,
@@ -219,17 +234,16 @@ export async function getPublicPortfolioData() {
       responsibilities: r.responsibilities
         ? r.responsibilities.split(/\r?\n|,\s*/).filter(Boolean)
         : [],
-      technologies: projectSkillsMap.get(r.id) || [],
+      technologies,
       coverImage: r.cover_url || '/art/project-one.svg',
       gallery: galleryItems.map((g) => g.url),
       galleryItems,
       demoUrl: r.live_url || '',
       repoUrl: r.repository_url || '',
-      challengesAndLessons: [r.challenges, r.lessons_learned]
-        .filter(Boolean)
-        .join('\n\n'),
+      challengesAndLessons,
       architectureNotes: r.architecture_description || '',
       architectureImage: r.arch_url || '',
+      detailContent,
       status: toUiStatus(r.status),
       featured: Boolean(r.is_featured),
       category: DB_TO_UI_PROJECT_CATEGORY[r.category] || 'Web',

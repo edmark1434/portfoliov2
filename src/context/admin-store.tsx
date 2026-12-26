@@ -194,6 +194,25 @@ export type AdminMediaAsset = {
   uploadedAt: string
 }
 
+export type ProjectDetailContent = {
+  categoryLabel?: string
+  overviewWhat?: string
+  overviewWhy?: string
+  overviewWho?: string
+  technologies?: string[]
+  stackGroups?: Array<{ group: string; items: string[] }>
+  architectureSummary?: string
+  architectureLayers?: Array<{ label: string; nodes: string[] }>
+  features?: Array<{
+    title: string
+    description: string
+    image: string
+    imageAlt?: string
+  }>
+  challenges?: Array<{ challenge: string; solution: string }>
+  lessons?: string[]
+}
+
 export type AdminProject = {
   id: string
   title: string
@@ -212,6 +231,7 @@ export type AdminProject = {
   challengesAndLessons: string
   architectureNotes: string
   architectureImage: string
+  detailContent?: ProjectDetailContent
   status: ContentStatus
   featured: boolean
   category: 'Web' | 'Backend' | 'Systems' | 'Networking' | 'Security'

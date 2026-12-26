@@ -230,6 +230,8 @@ function mapDbProject(row: DbProjectRow, index: number): Project {
   const fallback = fallbackProjects.find(
     (p) => p.id === slug || p.id === row.id,
   )
+  const dc = row.detailContent || {}
+  const hasDc = Object.keys(dc).length > 0
   const filter: Exclude<ProjectFilter, 'All'> =
     (['Web', 'Backend', 'Systems', 'Networking', 'Security'].includes(
       row.category,
@@ -242,12 +244,14 @@ function mapDbProject(row: DbProjectRow, index: number): Project {
     .map((s) => s.trim())
     .filter(Boolean)
 
-  const lessonsFromDb = (row.challengesAndLessons || '')
-    .split(/\r?\n/)
-    .map((line) => line.replace(/^Lesson:\s*/i, '').trim())
-    .filter((line) => line && !/^Challenge:|^Solution:/i.test(line))
+  const lessonsFromDb = Array.isArray(dc.lessons)
+    ? dc.lessons.map((line) => String(line || '').trim()).filter(Boolean)
+    : (row.challengesAndLessons || '')
+        .split(/\r?\n/)
+        .map((line) => line.replace(/^Lesson:\s*/i, '').trim())
+        .filter((line) => line && !/^Challenge:|^Solution:/i.test(line))
 
-  const architectureLayers = (row.architectureNotes || '')
+  const parsedArchitectureLayers = (row.architectureNotes || '')
     .split(/\r?\n/)
     .map((line) => line.trim())
     .filter(Boolean)
@@ -265,6 +269,117 @@ function mapDbProject(row: DbProjectRow, index: number): Project {
       return { label: 'Architecture', nodes: [line] }
     })
 
+  const architectureLayers = Array.isArray(dc.architectureLayers)
+    ? dc.architectureLayers
+        .map((layer) => ({
+          label: String(layer?.label || '').trim(),
+          nodes: Array.isArray(layer?.nodes)
+            ? layer.nodes.map((n) => String(n || '').trim()).filter(Boolean)
+            : [],
+        }))
+        .filter((layer) => layer.label || layer.nodes.length > 0)
+    : parsedArchitectureLayers.length > 0
+      ? parsedArchitectureLayers
+      : !hasDc
+        ? fallback?.architecture?.layers || []
+        : []
+
+  const architectureImage = row.architectureImage || ''
+  const architectureSummary =
+    dc.architectureSummary !== undefined
+      ? dc.architectureSummary
+      : !hasDc
+        ? fallback?.architecture?.summary ||
+          'High-level system architecture and component layout.'
+        : ''
+
+  const architecture =
+    architectureLayers.length > 0 ||
+    architectureImage ||
+    architectureSummary.trim()
+      ? {
+          summary:
+            architectureSummary ||
+            'High-level system architecture and component layout.',
+          layers: architectureLayers,
+          ...(architectureImage ? { image: architectureImage } : {}),
+        }
+      : undefined
+
+  const techStack =
+    Array.isArray(dc.technologies) && dc.technologies.length > 0
+      ? dc.technologies
+      : row.technologies.length > 0
+        ? row.technologies
+        : !hasDc && fallback?.techStack
+          ? fallback.techStack
+          : [filter]
+
+  const stackGroups = Array.isArray(dc.stackGroups)
+    ? dc.stackGroups
+        .map((g) => ({
+          group: String(g?.group || '').trim(),
+          items: Array.isArray(g?.items)
+            ? g.items.map((item) => String(item || '').trim()).filter(Boolean)
+            : [],
+        }))
+        .filter((g) => g.group || g.items.length > 0)
+    : !hasDc && fallback?.stackGroups
+      ? fallback.stackGroups
+      : techStack.length > 0
+        ? [{ group: filter, items: techStack }]
+        : []
+
+  const features = Array.isArray(dc.features)
+    ? dc.features
+        .map((item, idx) => ({
+          title: String(item?.title || '').trim() || `Feature ${idx + 1}`,
+          description: String(item?.description || '').trim(),
+          image: String(item?.image || '').trim(),
+          imageAlt:
+            String(item?.imageAlt || '').trim() ||
+            `${row.title || fallback?.title || 'Project'} feature ${idx + 1}`,
+        }))
+        .filter((item) => item.title || item.description || item.image)
+    : row.galleryItems && row.galleryItems.length > 0
+      ? row.galleryItems.map((item, idx) => ({
+          title: item.caption || `Screenshot ${idx + 1}`,
+          description: item.alt || item.caption || row.shortDescription,
+          image: item.url,
+          imageAlt: item.alt || `${row.title} screenshot ${idx + 1}`,
+        }))
+      : !hasDc
+        ? fallback?.features
+        : undefined
+
+  const challenges = Array.isArray(dc.challenges)
+    ? dc.challenges
+        .map((item) => ({
+          challenge: String(item?.challenge || '').trim(),
+          solution: String(item?.solution || '').trim(),
+        }))
+        .filter((item) => item.challenge || item.solution)
+    : !hasDc
+      ? fallback?.challenges
+      : undefined
+
+  const overviewWhat =
+    dc.overviewWhat !== undefined
+      ? dc.overviewWhat
+      : descriptionParts[0] ||
+        (!hasDc ? fallback?.overview.what || row.shortDescription : row.shortDescription)
+  const overviewWhy =
+    dc.overviewWhy !== undefined
+      ? dc.overviewWhy
+      : descriptionParts[1] ||
+        (!hasDc ? fallback?.overview.why || row.problem || '' : row.problem || '')
+  const overviewWho =
+    dc.overviewWho !== undefined
+      ? dc.overviewWho
+      : !hasDc
+        ? fallback?.overview.who || 'Users and stakeholders.'
+        : ''
+
   return {
     ...(fallback ?? {
       id: slug,
@@ -274,13 +389,13 @@ function mapDbProject(row: DbProjectRow, index: number): Project {
       filter,
       category: `${filter} Project`,
       summary: row.shortDescription,
-      techStack: row.technologies.length > 0 ? row.technologies : [filter],
+      techStack,
       image: row.coverImage || '/art/project-one.svg',
       imageAlt: `${row.title} preview`,
       overview: {
-        what: descriptionParts[0] || row.shortDescription,
-        why: descriptionParts[1] || row.problem || row.shortDescription,
-        who: 'End users, teams, and technical reviewers.',
+        what: overviewWhat,
+        why: overviewWhy,
+        who: overviewWho,
       },
       problem: row.problem || row.shortDescription,
       solution: row.solution || row.fullDescription || row.shortDescription,
@@ -291,67 +406,51 @@ function mapDbProject(row: DbProjectRow, index: number): Project {
             ? row.responsibilities
             : ['Design, implementation, and verification'],
       },
-      stackGroups: [
-        {
-          group: filter,
-          items: row.technologies.length > 0 ? row.technologies : [filter],
-        },
-      ],
-      lessons:
-        lessonsFromDb.length > 0
-          ? lessonsFromDb
-          : ['Iterative testing and clear documentation improve maintainability.'],
+      stackGroups,
+      lessons: lessonsFromDb,
     }),
     id: slug,
     number: String(index + 1).padStart(2, '0'),
     title: row.title || fallback?.title || 'Untitled Project',
     subtitle: row.shortDescription || fallback?.subtitle || '',
     filter,
-    category: fallback?.category || `${filter} Project`,
+    category:
+      dc.categoryLabel !== undefined
+        ? dc.categoryLabel || `${filter} Project`
+        : fallback?.category || `${filter} Project`,
     summary: row.shortDescription || fallback?.summary || '',
-    techStack:
-      row.technologies.length > 0
-        ? row.technologies
-        : fallback?.techStack || [filter],
+    techStack,
     image: row.coverImage || fallback?.image || '/art/project-one.svg',
     imageAlt: fallback?.imageAlt || `${row.title} cover graphic`,
     featured: row.featured,
-    githubUrl: row.repoUrl || fallback?.githubUrl,
-    demoUrl: row.demoUrl || fallback?.demoUrl,
+    githubUrl: hasDc ? row.repoUrl || undefined : row.repoUrl || fallback?.githubUrl,
+    demoUrl: hasDc ? row.demoUrl || undefined : row.demoUrl || fallback?.demoUrl,
     overview: {
-      what: descriptionParts[0] || fallback?.overview.what || row.shortDescription,
-      why: descriptionParts[1] || fallback?.overview.why || row.problem || '',
-      who: fallback?.overview.who || 'Users and stakeholders.',
+      what: overviewWhat,
+      why: overviewWhy,
+      who: overviewWho,
     },
-    problem: row.problem || fallback?.problem || row.shortDescription,
-    solution: row.solution || fallback?.solution || row.fullDescription || '',
+    problem: hasDc ? row.problem : row.problem || fallback?.problem || row.shortDescription,
+    solution: hasDc
+      ? row.solution
+      : row.solution || fallback?.solution || row.fullDescription || '',
     role: {
-      title: row.role || fallback?.role.title || 'Developer',
-      contributions:
-        row.responsibilities.length > 0
+      title: hasDc ? row.role : row.role || fallback?.role.title || 'Developer',
+      contributions: hasDc
+        ? row.responsibilities
+        : row.responsibilities.length > 0
           ? row.responsibilities
           : fallback?.role.contributions || [],
     },
-    architecture:
-      architectureLayers.length > 0
-        ? {
-            summary:
-              fallback?.architecture?.summary ||
-              'High-level system architecture and component layout.',
-            layers: architectureLayers,
-          }
-        : fallback?.architecture,
-    features:
-      row.galleryItems && row.galleryItems.length > 0
-        ? row.galleryItems.map((item, idx) => ({
-            title: item.caption || `Screenshot ${idx + 1}`,
-            description: item.alt || item.caption || row.shortDescription,
-            image: item.url,
-            imageAlt: item.alt || `${row.title} screenshot ${idx + 1}`,
-          }))
-        : fallback?.features,
-    lessons:
-      lessonsFromDb.length > 0 ? lessonsFromDb : fallback?.lessons || [],
+    stackGroups,
+    architecture,
+    features,
+    challenges,
+    lessons: hasDc
+      ? lessonsFromDb
+      : lessonsFromDb.length > 0
+        ? lessonsFromDb
+        : fallback?.lessons || [],
   }
 }
 
@@ -444,13 +543,52 @@ function mapDbLab(row: DbLabRow, index: number): Lab {
         ? row.tools.slice(0, 4)
         : fallback?.highlights || [row.category],
     summary: row.objective || fallback?.summary || '',
+    status: row.difficulty
+      ? `${row.difficulty} · ${row.status || 'Completed'}`
+      : fallback?.status || row.status || 'Completed',
     objective: row.objective || fallback?.objective || '',
+    environment: {
+      operatingSystems:
+        row.operatingSystems.length > 0
+          ? row.operatingSystems
+          : fallback?.environment.operatingSystems || ['Linux'],
+      virtualMachines: row.environment
+        ? [row.environment]
+        : fallback?.environment.virtualMachines || ['Local VM Lab'],
+      tools:
+        row.tools.length > 0
+          ? row.tools
+          : fallback?.environment.tools || [row.category],
+    },
+    diagram: {
+      summary:
+        row.diagramNotes ||
+        fallback?.diagram.summary ||
+        'Lab topology and component layout.',
+      layers:
+        diagramLayers.length > 0
+          ? diagramLayers
+          : fallback?.diagram.layers || [
+              { label: 'Environment', nodes: [row.environment || row.category] },
+            ],
+    },
     procedure:
       row.procedure.length > 0 ? row.procedure : fallback?.procedure || [],
     configuration: {
       label: fallback?.configuration.label || 'Configuration & Commands',
       snippet: row.configSnippet || fallback?.configuration.snippet || '',
     },
+    testing:
+      testingLines.length > 0
+        ? testingLines
+        : fallback?.testing || ['Verified end-to-end lab behavior.'],
+    results:
+      testingLines.length > 0
+        ? testingLines
+        : fallback?.results || ['All lab objectives verified.'],
+    troubleshooting: row.troubleshootingNotes
+      ? [{ issue: 'Lab troubleshooting note', resolution: row.troubleshootingNotes }]
+      : fallback?.troubleshooting || [],
     evidence:
       row.evidenceItems && row.evidenceItems.length > 0
         ? row.evidenceItems.map((item, idx) => ({
@@ -458,7 +596,15 @@ function mapDbLab(row: DbLabRow, index: number): Lab {
             image: item.url,
             imageAlt: item.alt || `${row.title} evidence ${idx + 1}`,
           }))
-        : fallback?.evidence || [],
+        : row.diagramImage
+          ? [
+              {
+                caption: `${row.title} diagram`,
+                image: row.diagramImage,
+                imageAlt: row.title,
+              },
+            ]
+          : fallback?.evidence || [],
     lessonsLearned:
       row.lessonsLearned.length > 0
         ? row.lessonsLearned

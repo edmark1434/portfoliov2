@@ -164,35 +164,51 @@ export async function getBootstrapData() {
     labRelatedSkillsMap.set(row.lab_id, list)
   }
 
-  const projects = projectsRes.rows.map((r) => ({
-    id: r.id,
-    title: r.title,
-    slug: r.slug,
-    shortDescription: r.short_description,
-    fullDescription: r.overview || '',
-    problem: r.problem_statement || '',
-    solution: r.solution_description || '',
-    role: r.my_role || '',
-    responsibilities: r.responsibilities
-      ? r.responsibilities.split(/\r?\n|,\s*/).filter(Boolean)
-      : [],
-    technologies: projectTechnologiesMap.get(r.id) || [],
-    coverImage: r.cover_url || '/art/project-one.svg',
-    gallery: projectGalleryMap.get(r.id) || [],
-    demoUrl: r.live_url || '',
-    repoUrl: r.repository_url || '',
-    challengesAndLessons: [r.challenges, r.lessons_learned]
-      .filter(Boolean)
-      .join('\n\n'),
-    architectureNotes: r.architecture_description || '',
-    architectureImage: r.arch_url || '',
-    status: toUiStatus(r.status),
-    featured: Boolean(r.is_featured),
-    category: DB_TO_UI_PROJECT_CATEGORY[r.category] || 'Web',
-    displayOrder: r.display_order ?? 0,
-    visibility: r.status === 'published' ? 'Public' : 'Private',
-    updatedAt: formatDateYmd(r.updated_at),
-  }))
+  const projects = projectsRes.rows.map((r) => {
+    const detailContent =
+      r.detail_content && typeof r.detail_content === 'object'
+        ? r.detail_content
+        : {}
+    const challengesText = String(r.challenges || '').trim()
+    const lessonsText = String(r.lessons_learned || '').trim()
+    const challengesAndLessons =
+      challengesText && lessonsText && !challengesText.includes(lessonsText)
+        ? `${challengesText}\n\n${lessonsText}`
+        : challengesText || lessonsText
+    const technologies =
+      Array.isArray(detailContent.technologies) &&
+      detailContent.technologies.length > 0
+        ? detailContent.technologies
+        : projectTechnologiesMap.get(r.id) || []
+    return {
+      id: r.id,
+      title: r.title,
+      slug: r.slug,
+      shortDescription: r.short_description,
+      fullDescription: r.overview || '',
+      problem: r.problem_statement || '',
+      solution: r.solution_description || '',
+      role: r.my_role || '',
+      responsibilities: r.responsibilities
+        ? r.responsibilities.split(/\r?\n|,\s*/).filter(Boolean)
+        : [],
+      technologies,
+      coverImage: r.cover_url || '/art/project-one.svg',
+      gallery: projectGalleryMap.get(r.id) || [],
+      demoUrl: r.live_url || '',
+      repoUrl: r.repository_url || '',
+      challengesAndLessons,
+      architectureNotes: r.architecture_description || '',
+      architectureImage: r.arch_url || '',
+      detailContent,
+      status: toUiStatus(r.status),
+      featured: Boolean(r.is_featured),
+      category: DB_TO_UI_PROJECT_CATEGORY[r.category] || 'Web',
+      displayOrder: r.display_order ?? 0,
+      visibility: r.status === 'published' ? 'Public' : 'Private',
+      updatedAt: formatDateYmd(r.updated_at),
+    }
+  })
 
   const experiences = experiencesRes.rows.map((r) => ({
     id: r.id,
