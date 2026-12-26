@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const serverEnvPath = path.resolve(__dirname, '../.env')
 const rootEnvPath = path.resolve(__dirname, '../../.env')
+const rootEnvLocalPath = path.resolve(__dirname, '../../.env.local')
 
 function parseEnvFile(filePath) {
   if (!fs.existsSync(filePath)) return
@@ -24,7 +25,8 @@ function parseEnvFile(filePath) {
 }
 
 export function loadServerEnv() {
-  // Prefer the project root .env while retaining support for older server/.env files.
+  // Precedence: existing process.env > .env.local > .env > server/.env
+  parseEnvFile(rootEnvLocalPath)
   parseEnvFile(rootEnvPath)
   parseEnvFile(serverEnvPath)
 }
@@ -34,9 +36,9 @@ loadServerEnv()
 export const env = {
   port: Number(process.env.API_PORT || 4000),
   databaseUrl: process.env.DATABASE_URL || '',
-  awsRegion: process.env.AWS_REGION || '',
-  awsS3Bucket: process.env.AWS_S3_BUCKET || process.env.AWS_BUCKET_NAME || '',
-  cloudFrontUrl: process.env.CLOUDFRONT_URL || '',
+  blobReadWriteToken: (process.env.BLOB_READ_WRITE_TOKEN || '').trim(),
+  blobStoreId: (process.env.BLOB_STORE_ID || '').trim(),
+  blobAccess: (process.env.BLOB_ACCESS || 'public').trim().toLowerCase(),
   turnstileSiteKey: (
     process.env.TURNSTILE_SITE_KEY ||
     process.env.VITE_TURNSTILE_SITE_KEY ||

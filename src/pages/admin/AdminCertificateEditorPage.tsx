@@ -145,7 +145,7 @@ export default function AdminCertificateEditorPage({
       setPreviewUrl(createdMedia.url)
       setMediaFileName(file.name)
       setMediaMimeType(file.type)
-      toast.success('Certificate uploaded', 'Saved to S3 media storage.')
+      toast.success('Certificate uploaded', 'Saved to Vercel Blob media storage.')
     } catch (uploadErr: unknown) {
       const message =
         uploadErr instanceof Error

@@ -87,7 +87,7 @@ export default function AdminLogoLoopPage() {
         )
       } else {
         setNewImageUrl(created.url)
-        toast.success('Logo uploaded', 'Saved to S3 media storage.')
+        toast.success('Logo uploaded', 'Saved to Vercel Blob media storage.')
       }
     } catch (error: unknown) {
       const message =

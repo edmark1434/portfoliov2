@@ -362,7 +362,6 @@ async function uploadMediaFile(file: File, folder: MediaFolder) {
   const uploadResult = await apiRequest<{
     uploadUrl: string
     storageKey: string
-    fileUrl: string
   }>('/api/media/upload-url', {
     method: 'POST',
     body: JSON.stringify({
@@ -374,21 +373,20 @@ async function uploadMediaFile(file: File, folder: MediaFolder) {
   })
   if (!uploadResult.ok) throw new Error(uploadResult.error)
 
-  const s3Response = await fetch(uploadResult.data.uploadUrl, {
+  const blobResponse = await fetch(uploadResult.data.uploadUrl, {
     method: 'PUT',
     headers: { 'Content-Type': mimeType },
     body: file,
   })
-  if (!s3Response.ok) {
+  if (!blobResponse.ok) {
     throw new Error(
-      `S3 upload failed (${s3Response.status}). Check the bucket CORS and upload permissions.`,
+      `Vercel Blob upload failed (${blobResponse.status}). Please retry or check storage configuration.`,
     )
   }
 
   return {
     mimeType,
     storageKey: uploadResult.data.storageKey,
-    fileUrl: uploadResult.data.fileUrl,
   }
 }
 
@@ -1895,6 +1893,7 @@ export function AdminStoreProvider({
     const createResult = await apiRequest<{
       id: string
       uploadedAt: string
+      url: string
     }>('/api/media', {
       method: 'POST',
       body: JSON.stringify({
@@ -1910,7 +1909,7 @@ export function AdminStoreProvider({
     const newAsset: AdminMediaAsset = {
       ...asset,
       fileName: file.name,
-      url: upload.fileUrl,
+      url: createResult.data.url,
       fileType: asset.fileType || detectMediaFileType(file),
       sizeBytes: file.size,
       id: createResult.data.id,
@@ -1941,23 +1940,25 @@ export function AdminStoreProvider({
 
     const upload = await uploadMediaFile(file, existing.folder)
     const mimeType = upload.mimeType
-    const response = await apiRequest(`/api/media/${id}`, {
-      method: 'PATCH',
-      body: JSON.stringify({
-        fileName: file.name,
-        storageKey: upload.storageKey,
-        url: upload.fileUrl,
-        mimeType,
-        sizeBytes: file.size,
-        folder: existing.folder,
-      }),
-    })
+    const response = await apiRequest<{ ok: boolean; url?: string }>(
+      `/api/media/${id}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({
+          fileName: file.name,
+          storageKey: upload.storageKey,
+          mimeType,
+          sizeBytes: file.size,
+          folder: existing.folder,
+        }),
+      },
+    )
     if (!response.ok) throw new Error(response.error)
 
     const updatedAsset = {
       ...existing,
       fileName: file.name,
-      url: upload.fileUrl,
+      url: response.data.url ?? existing.url,
       fileType: detectMediaFileType(file),
       sizeBytes: file.size,
       dimensions,

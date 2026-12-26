@@ -127,7 +127,7 @@ export default function AdminExperienceEditorPage({
         file,
       )
       setForm((prev) => ({ ...prev, companyLogo: uploaded.url }))
-      toast.success('Company logo uploaded', 'Saved to S3 media storage.')
+      toast.success('Company logo uploaded', 'Saved to Vercel Blob media storage.')
     } catch (error: unknown) {
       const message =
         error instanceof Error ? error.message : 'Company logo upload failed.'

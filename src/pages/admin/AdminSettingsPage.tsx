@@ -79,7 +79,7 @@ export default function AdminSettingsPage() {
         file,
       )
       updateField(key, uploaded.url)
-      toast.success('Image uploaded to S3', 'Click Save Settings to publish.')
+      toast.success('Image uploaded to Vercel Blob', 'Click Save Settings to publish.')
     } catch (error: unknown) {
       const message =
         error instanceof Error ? error.message : 'Image upload failed.'

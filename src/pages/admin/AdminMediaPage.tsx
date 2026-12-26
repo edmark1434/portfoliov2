@@ -275,7 +275,7 @@ export default function AdminMediaPage() {
           <p className="admin-eyebrow">Content Management</p>
           <h2>Media Library</h2>
           <p className="admin-section-desc">
-            Upload, organize, inspect, and copy S3 URLs for portfolio images, diagrams, and PDFs.
+            Upload, organize, inspect, and copy Vercel Blob URLs for portfolio images, diagrams, and PDFs.
           </p>
         </div>
         <div className="admin-header-btns">

@@ -122,7 +122,7 @@ export default function AdminSkillEditorPage({
         file,
       )
       setForm((prev) => ({ ...prev, icon: uploaded.url }))
-      toast.success('Skill icon uploaded', 'Saved to S3 media storage.')
+      toast.success('Skill icon uploaded', 'Saved to Vercel Blob media storage.')
     } catch (error: unknown) {
       const message =
         error instanceof Error ? error.message : 'Skill icon upload failed.'

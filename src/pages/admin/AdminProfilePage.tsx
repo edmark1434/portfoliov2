@@ -63,7 +63,7 @@ export default function AdminProfilePage() {
         photoUrl: uploaded.url,
         photoMediaId: uploaded.id,
       }))
-      toast.success('Profile photo uploaded', 'Saved to S3 media storage. Click Save Changes to apply.')
+      toast.success('Profile photo uploaded', 'Saved to Vercel Blob media storage. Click Save Changes to apply.')
     } catch (uploadError) {
       setError(
         uploadError instanceof Error
@@ -113,7 +113,7 @@ export default function AdminProfilePage() {
         resumeFileName: uploaded.fileName,
         resumeFileUrl: `/api/profile/resume/${uploaded.id}`,
       }))
-      toast.success('Resume PDF uploaded to S3', 'Click Save Changes to publish it to your profile.')
+      toast.success('Resume PDF uploaded to Vercel Blob', 'Click Save Changes to publish it to your profile.')
     } catch (uploadError) {
       const msg =
         uploadError instanceof Error

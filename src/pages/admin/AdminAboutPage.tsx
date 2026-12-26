@@ -53,7 +53,7 @@ export default function AdminAboutPage() {
         aboutPhotoUrl: created.url,
       }))
       setSaved(false)
-      toast.success('About photo uploaded', 'Saved to S3 media storage.')
+      toast.success('About photo uploaded', 'Saved to Vercel Blob media storage.')
     } catch (error: unknown) {
       const message =
         error instanceof Error ? error.message : 'Photo upload failed.'

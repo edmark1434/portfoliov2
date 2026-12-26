@@ -39,7 +39,7 @@ export async function resolveMediaAssetId(
 
   if (trimmed.toLowerCase().startsWith('data:')) {
     const error = new Error(
-      'Direct data URLs are not allowed. Upload files to S3 first.',
+      'Direct data URLs are not allowed. Upload files to Vercel Blob first.',
     )
     error.statusCode = 400
     throw error

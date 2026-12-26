@@ -117,7 +117,7 @@ export default function AdminEducationEditorPage({
         file,
       )
       setForm((prev) => ({ ...prev, schoolLogo: uploaded.url }))
-      toast.success('Institution logo uploaded', 'Saved to S3 media storage.')
+      toast.success('Institution logo uploaded', 'Saved to Vercel Blob media storage.')
     } catch (error: unknown) {
       const message =
         error instanceof Error

@@ -140,7 +140,7 @@ export default function AdminBlogEditorPage({
         file,
       )
       setForm((prev) => ({ ...prev, coverImage: uploaded.url }))
-      toast.success('Cover image uploaded', 'Saved to S3 media storage.')
+      toast.success('Cover image uploaded', 'Saved to Vercel Blob media storage.')
     } catch (error: unknown) {
       const message =
         error instanceof Error ? error.message : 'Cover image upload failed.'

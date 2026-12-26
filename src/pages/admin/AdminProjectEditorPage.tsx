@@ -163,7 +163,7 @@ export default function AdminProjectEditorPage({
         file,
       )
       setForm((prev) => ({ ...prev, coverImage: uploaded.url }))
-      toast.success('Cover image uploaded', 'Saved to S3 media storage.')
+      toast.success('Cover image uploaded', 'Saved to Vercel Blob media storage.')
     } catch (error: unknown) {
       const message =
         error instanceof Error ? error.message : 'Cover image upload failed.'
@@ -204,7 +204,7 @@ export default function AdminProjectEditorPage({
       }))
       toast.success(
         `Uploaded ${uploadedUrls.length} screenshot${uploadedUrls.length > 1 ? 's' : ''}`,
-        'Saved to S3 media storage.',
+        'Saved to Vercel Blob media storage.',
       )
     } catch (error: unknown) {
       const message =
@@ -239,7 +239,7 @@ export default function AdminProjectEditorPage({
         file,
       )
       setForm((prev) => ({ ...prev, architectureImage: uploaded.url }))
-      toast.success('Architecture diagram uploaded', 'Saved to S3 media storage.')
+      toast.success('Architecture diagram uploaded', 'Saved to Vercel Blob media storage.')
     } catch (error: unknown) {
       const message =
         error instanceof Error

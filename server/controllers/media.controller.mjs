@@ -4,9 +4,8 @@ import {
   createMediaUploadUrl,
   deleteMediaObject,
   getMediaObject,
-  getCloudFrontFileUrl,
   verifyUploadedMedia,
-} from '../config/s3.mjs'
+} from '../config/blob.mjs'
 import * as mediaModel from '../models/media.model.mjs'
 import { validateCertificateMediaUpload } from '../utils/certificate-validation.mjs'
 import { isUuid, readJsonBody, sendJson } from '../utils/http.mjs'
@@ -38,19 +37,18 @@ export async function getProfilePhotoHandler(_req, res, params) {
   }
 
   const image = await getMediaObject(asset.storage_key)
-  if (!image.Body) {
+  if (!image?.body) {
     sendJson(res, 404, { error: 'Profile photo file not found.' })
     return
   }
 
-  const bytes = await image.Body.transformToByteArray()
   res.writeHead(200, {
     'Content-Type': asset.mime_type,
-    'Content-Length': bytes.byteLength,
+    'Content-Length': image.body.byteLength,
     'Cache-Control': 'public, max-age=3600',
     'X-Content-Type-Options': 'nosniff',
   })
-  res.end(Buffer.from(bytes))
+  res.end(image.body)
 }
 
 export async function getProfileResumeHandler(_req, res, params) {
@@ -66,21 +64,20 @@ export async function getProfileResumeHandler(_req, res, params) {
   }
 
   const pdf = await getMediaObject(asset.storage_key)
-  if (!pdf.Body) {
+  if (!pdf?.body) {
     sendJson(res, 404, { error: 'Resume file not found in storage.' })
     return
   }
 
-  const bytes = await pdf.Body.transformToByteArray()
   const safeName = sanitizeDownloadFileName(asset.file_name, 'resume.pdf')
   res.writeHead(200, {
     'Content-Type': 'application/pdf',
     'Content-Disposition': `attachment; filename="${safeName}"`,
-    'Content-Length': bytes.byteLength,
+    'Content-Length': pdf.body.byteLength,
     'Cache-Control': 'public, max-age=3600',
     'X-Content-Type-Options': 'nosniff',
   })
-  res.end(Buffer.from(bytes))
+  res.end(pdf.body)
 }
 
 export async function createMediaUploadUrlHandler(req, res) {
@@ -109,7 +106,11 @@ export async function createMediaUploadUrlHandler(req, res) {
   }
 
   const storageKey = `${validated.folder}/${randomUUID()}.${validated.extension}`
-  const upload = await createMediaUploadUrl(storageKey, validated.mimeType)
+  const upload = await createMediaUploadUrl(
+    storageKey,
+    validated.mimeType,
+    validated.sizeBytes,
+  )
   sendJson(res, 200, { ...upload, storageKey })
 }
 
@@ -144,37 +145,34 @@ export async function createMediaHandler(req, res) {
       validated.mimeType,
     )
   ) {
-    sendJson(res, 400, { error: 'Invalid S3 storage key.' })
+    sendJson(res, 400, { error: 'Invalid storage key.' })
     return
   }
 
-  let uploadedObjectMatches
-  try {
-    uploadedObjectMatches = await verifyUploadedMedia({
-      storageKey: body.storageKey,
-      mimeType: validated.mimeType,
-      sizeBytes: validated.sizeBytes,
+  const verification = await verifyUploadedMedia({
+    storageKey: body.storageKey,
+    mimeType: validated.mimeType,
+    sizeBytes: validated.sizeBytes,
+  })
+  if (!verification.found) {
+    sendJson(res, 400, {
+      error: 'Uploaded file was not found in Vercel Blob storage.',
     })
-  } catch (error) {
-    if (error?.$metadata?.httpStatusCode === 404 || error?.name === 'NotFound') {
-      sendJson(res, 400, { error: 'Uploaded file was not found in S3.' })
-      return
-    }
-    throw error
+    return
   }
-  if (!uploadedObjectMatches) {
+  if (!verification.matches || !verification.fileUrl) {
     sendJson(res, 400, { error: 'Uploaded file metadata does not match.' })
     return
   }
 
-  const fileUrl = getCloudFrontFileUrl(body.storageKey)
+  const fileUrl = verification.fileUrl
   const created = await mediaModel.createMediaAsset({
     ...validated,
     storageKey: body.storageKey,
     fileUrl,
   })
   await logAudit('UPLOAD_MEDIA', 'media_assets', created.id, body.fileName, req)
-  sendJson(res, 201, created)
+  sendJson(res, 201, { ...created, url: fileUrl })
 }
 
 export async function updateMediaHandler(req, res, params) {
@@ -194,6 +192,7 @@ export async function updateMediaHandler(req, res, params) {
 
   const body = await readJsonBody(req)
   let updates = body
+  let updatedUrl
   if (body.storageKey) {
     const validated = getValidatedMedia(body)
     if (validated.error) {
@@ -207,30 +206,29 @@ export async function updateMediaHandler(req, res, params) {
         validated.mimeType,
       )
     ) {
-      sendJson(res, 400, { error: 'Invalid S3 storage key.' })
+      sendJson(res, 400, { error: 'Invalid storage key.' })
       return
     }
-    try {
-      const uploadedObjectMatches = await verifyUploadedMedia({
-        storageKey: body.storageKey,
-        mimeType: validated.mimeType,
-        sizeBytes: validated.sizeBytes,
+    const verification = await verifyUploadedMedia({
+      storageKey: body.storageKey,
+      mimeType: validated.mimeType,
+      sizeBytes: validated.sizeBytes,
+    })
+    if (!verification.found) {
+      sendJson(res, 400, {
+        error: 'Uploaded file was not found in Vercel Blob storage.',
       })
-      if (!uploadedObjectMatches) {
-        sendJson(res, 400, { error: 'Uploaded file metadata does not match.' })
-        return
-      }
-    } catch (error) {
-      if (error?.$metadata?.httpStatusCode === 404 || error?.name === 'NotFound') {
-        sendJson(res, 400, { error: 'Uploaded file was not found in S3.' })
-        return
-      }
-      throw error
+      return
     }
+    if (!verification.matches || !verification.fileUrl) {
+      sendJson(res, 400, { error: 'Uploaded file metadata does not match.' })
+      return
+    }
+    updatedUrl = verification.fileUrl
     updates = {
       ...validated,
       storageKey: body.storageKey,
-      url: getCloudFrontFileUrl(body.storageKey),
+      url: updatedUrl,
     }
   }
   await mediaModel.updateMediaAsset(params.id, updates)
@@ -246,7 +244,7 @@ export async function updateMediaHandler(req, res, params) {
   ) {
     await deleteMediaObject(existing.storage_key).catch(() => {})
   }
-  sendJson(res, 200, { ok: true })
+  sendJson(res, 200, updatedUrl ? { ok: true, url: updatedUrl } : { ok: true })
 }
 
 export async function deleteMediaHandler(req, res, params) {

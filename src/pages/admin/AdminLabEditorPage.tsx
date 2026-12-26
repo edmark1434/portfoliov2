@@ -159,7 +159,7 @@ export default function AdminLabEditorPage({
         file,
       )
       setForm((prev) => ({ ...prev, diagramImage: uploaded.url }))
-      toast.success('Topology diagram uploaded', 'Saved to S3 media storage.')
+      toast.success('Topology diagram uploaded', 'Saved to Vercel Blob media storage.')
     } catch (error: unknown) {
       const message =
         error instanceof Error ? error.message : 'Diagram upload failed.'
@@ -200,7 +200,7 @@ export default function AdminLabEditorPage({
       }))
       toast.success(
         `Uploaded ${uploadedUrls.length} screenshot${uploadedUrls.length > 1 ? 's' : ''}`,
-        'Saved to S3 media storage.',
+        'Saved to Vercel Blob media storage.',
       )
     } catch (error: unknown) {
       const message =
