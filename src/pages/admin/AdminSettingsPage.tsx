@@ -32,7 +32,7 @@ export default function AdminSettingsPage() {
   const toast = useAdminToast()
   const [activeTab, setActiveTab] = useState<SettingsTab>('General')
   const [form, setForm] = useState<SiteSettings>(state.settings)
-  const [saved, setSaved] = useState(false)
+  const [savedMessage, setSavedMessage] = useState('')
   const [saving, setSaving] = useState(false)
   const [uploadingField, setUploadingField] = useState<string | null>(null)
   const [saveError, setSaveError] = useState('')
@@ -41,9 +41,69 @@ export default function AdminSettingsPage() {
     key: K,
     value: SiteSettings[K],
   ) {
-    setSaved(false)
+    setSavedMessage('')
     setSaveError('')
     setForm((prev) => ({ ...prev, [key]: value }))
+  }
+
+  function isUnchangedDataUrl(key: keyof SiteSettings): boolean {
+    const current = form[key]
+    return (
+      current === state.settings[key] &&
+      typeof current === 'string' &&
+      current.startsWith('data:')
+    )
+  }
+
+  function buildTabPayload(tab: SettingsTab): Partial<SiteSettings> {
+    if (tab === 'General') {
+      return {
+        websiteName: form.websiteName,
+        siteTitle: form.siteTitle,
+        websiteDescription: form.websiteDescription,
+        websiteUrl: form.websiteUrl,
+        timezone: form.timezone,
+        maintenanceMode: form.maintenanceMode,
+      }
+    }
+    if (tab === 'Appearance') {
+      const payload: Partial<SiteSettings> = {
+        accentColor: form.accentColor,
+        defaultTheme: form.defaultTheme,
+      }
+      if (!isUnchangedDataUrl('logoUrl')) payload.logoUrl = form.logoUrl
+      if (!isUnchangedDataUrl('faviconUrl')) payload.faviconUrl = form.faviconUrl
+      if (!isUnchangedDataUrl('lanyardPhotoUrl'))
+        payload.lanyardPhotoUrl = form.lanyardPhotoUrl
+      if (!isUnchangedDataUrl('aboutPhotoUrl'))
+        payload.aboutPhotoUrl = form.aboutPhotoUrl
+      return payload
+    }
+    if (tab === 'SEO') {
+      const payload: Partial<SiteSettings> = {
+        seoMetaTitle: form.seoMetaTitle,
+        seoMetaDescription: form.seoMetaDescription,
+        socialShareHandle: form.socialShareHandle,
+      }
+      if (!isUnchangedDataUrl('ogImageUrl')) payload.ogImageUrl = form.ogImageUrl
+      return payload
+    }
+    if (tab === 'Homepage') {
+      return {
+        heroTitle: form.heroTitle,
+        heroDescription: form.heroDescription,
+        ctaText: form.ctaText,
+        featuredProjectIds: form.featuredProjectIds,
+        sectionVisibility: form.sectionVisibility,
+      }
+    }
+    return {
+      githubUrl: form.githubUrl,
+      linkedinUrl: form.linkedinUrl,
+      otherSocials: form.otherSocials.filter(
+        (s) => s.label.trim() || s.url.trim(),
+      ),
+    }
   }
 
   async function handleImageUpload(
@@ -132,19 +192,18 @@ export default function AdminSettingsPage() {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (saving) return
+    if (saving || uploadingField !== null) return
     setSaving(true)
     setSaveError('')
-    setSaved(false)
+    setSavedMessage('')
     try {
-      await updateSettings({
-        ...form,
-        otherSocials: form.otherSocials.filter(
-          (s) => s.label.trim() || s.url.trim(),
-        ),
-      })
-      setSaved(true)
-      toast.success('Settings saved', 'Website settings were updated in the database.')
+      const payload = buildTabPayload(activeTab)
+      await updateSettings(payload, `${activeTab} settings`)
+      setSavedMessage(`${activeTab} settings saved.`)
+      toast.success(
+        `${activeTab} settings saved`,
+        'Changes were updated in the database.',
+      )
     } catch (err) {
       const msg =
         err instanceof Error ? err.message : 'Failed to save website settings.'
@@ -731,16 +790,18 @@ export default function AdminSettingsPage() {
           </div>
         )}
 
-        {saved && (
+        {savedMessage && (
           <p className="admin-saved-banner" role="status">
-            Website settings saved.
+            {savedMessage}
           </p>
         )}
 
         <div className="admin-form-actions">
           <AdminSubmitButton
             disabled={uploadingField !== null}
-            idleLabel={uploadingField ? 'Uploading file...' : 'Save Settings'}
+            idleLabel={
+              uploadingField ? 'Uploading file...' : `Save ${activeTab}`
+            }
             isSubmitting={saving}
             loadingLabel="Saving..."
             type="submit"
@@ -750,7 +811,7 @@ export default function AdminSettingsPage() {
             disabled={saving || uploadingField !== null}
             onClick={() => {
               resetDemoData()
-              setSaved(false)
+              setSavedMessage('')
               toast.info('CMS data reset', 'Local demo defaults were restored.')
             }}
             type="button"

@@ -1179,7 +1179,10 @@ type AdminContextValue = {
   toggleMessageSpam: (id: string) => Promise<void>
   deleteMessage: (id: string) => Promise<void>
   updateProfile: (profile: AdminProfile) => Promise<void>
-  updateSettings: (settings: SiteSettings) => Promise<void>
+  updateSettings: (
+    settings: Partial<SiteSettings>,
+    activityLabel?: string,
+  ) => Promise<void>
   resetDemoData: () => void
 }
 
@@ -2226,7 +2229,10 @@ export function AdminStoreProvider({
     }))
   }
 
-  async function updateSettings(settings: SiteSettings): Promise<void> {
+  async function updateSettings(
+    settings: Partial<SiteSettings>,
+    activityLabel?: string,
+  ): Promise<void> {
     const res = await apiRequest('/api/settings', {
       method: 'PUT',
       body: JSON.stringify(settings),
@@ -2234,11 +2240,18 @@ export function AdminStoreProvider({
     })
     if (!res.ok) throw new Error(res.error)
 
-    setState((prev) => ({
-      ...prev,
-      settings,
-      activity: logActivity(prev, 'Updated website settings', settings.siteTitle),
-    }))
+    setState((prev) => {
+      const nextSettings = { ...prev.settings, ...settings }
+      return {
+        ...prev,
+        settings: nextSettings,
+        activity: logActivity(
+          prev,
+          'Updated website settings',
+          activityLabel || nextSettings.siteTitle,
+        ),
+      }
+    })
   }
 
   async function createCertificate(

@@ -11,6 +11,13 @@ import {
   type AboutPageContent,
 } from '@/data/site-content'
 
+type AboutSectionKey =
+  | 'profile'
+  | 'journey'
+  | 'highlights'
+  | 'principles'
+  | 'careerDirections'
+
 export default function AdminAboutPage() {
   const { state, updateSettings, updateProfile, createMediaAsset } =
     useAdminStore()
@@ -23,11 +30,30 @@ export default function AdminAboutPage() {
       state.settings.aboutContent?.aboutPhotoUrl ||
       state.profile.photoUrl,
   }))
-  const [saved, setSaved] = useState(false)
-  const [saving, setSaving] = useState(false)
+  const [savedMessage, setSavedMessage] = useState('')
+  const [savingSection, setSavingSection] = useState<
+    AboutSectionKey | 'all' | null
+  >(null)
   const [uploadingPhoto, setUploadingPhoto] = useState(false)
   const [uploadError, setUploadError] = useState('')
   const [saveError, setSaveError] = useState('')
+  const isBusy = savingSection !== null || uploadingPhoto
+
+  function getPersistedAboutContent(): AboutPageContent {
+    return {
+      ...DEFAULT_ABOUT_CONTENT,
+      ...(state.settings.aboutContent || {}),
+      aboutPhotoUrl:
+        state.settings.aboutPhotoUrl ||
+        state.settings.aboutContent?.aboutPhotoUrl ||
+        state.profile.photoUrl,
+    }
+  }
+
+  function clearSaved() {
+    setSavedMessage('')
+    setSaveError('')
+  }
 
   async function handleAboutPhotoUpload(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
@@ -52,7 +78,7 @@ export default function AdminAboutPage() {
         ...prev,
         aboutPhotoUrl: created.url,
       }))
-      setSaved(false)
+      setSavedMessage('')
       toast.success('About photo uploaded', 'Saved to Vercel Blob media storage.')
     } catch (error: unknown) {
       const message =
@@ -64,9 +90,124 @@ export default function AdminAboutPage() {
     }
   }
 
+  async function handleSaveSection(section: AboutSectionKey) {
+    if (isBusy) return
+    const persisted = getPersistedAboutContent()
+
+    setSavingSection(section)
+    setSaveError('')
+    setSavedMessage('')
+    try {
+      if (section === 'profile') {
+        await updateSettings(
+          {
+            aboutPhotoUrl: content.aboutPhotoUrl,
+            aboutContent: {
+              ...persisted,
+              aboutPhotoUrl: content.aboutPhotoUrl,
+              lead: content.lead,
+            },
+          },
+          'About Me Profile',
+        )
+        await updateProfile({
+          ...state.profile,
+          aboutMe: content.lead,
+        })
+        setSavedMessage('About Me Profile saved.')
+        toast.success(
+          'About Me Profile saved',
+          'Photo and lead bio were updated.',
+        )
+      } else if (section === 'journey') {
+        await updateSettings(
+          {
+            aboutContent: {
+              ...persisted,
+              journey: content.journey,
+            },
+          },
+          'Journey Timeline',
+        )
+        setSavedMessage('Journey Timeline saved.')
+        toast.success(
+          'Journey Timeline saved',
+          'Timeline milestones were updated.',
+        )
+      } else if (section === 'highlights') {
+        await updateSettings(
+          {
+            aboutContent: {
+              ...persisted,
+              highlights: content.highlights,
+            },
+          },
+          'About Highlights',
+        )
+        setSavedMessage('About Highlights saved.')
+        toast.success(
+          'About Highlights saved',
+          'Highlight cards were updated.',
+        )
+      } else if (section === 'principles') {
+        const normalizedPrinciples = content.principles.map((p, idx) => ({
+          ...p,
+          index: String(idx + 1).padStart(2, '0'),
+        }))
+        await updateSettings(
+          {
+            aboutContent: {
+              ...persisted,
+              principles: normalizedPrinciples,
+            },
+          },
+          'Working Principles',
+        )
+        setContent((prev) => ({ ...prev, principles: normalizedPrinciples }))
+        setSavedMessage('Working Principles saved.')
+        toast.success(
+          'Working Principles saved',
+          'Working principles were updated.',
+        )
+      } else if (section === 'careerDirections') {
+        const normalizedDirections = content.careerDirections.map((d, idx) => ({
+          ...d,
+          index: String(idx + 1).padStart(2, '0'),
+        }))
+        await updateSettings(
+          {
+            aboutContent: {
+              ...persisted,
+              careerDirections: normalizedDirections,
+            },
+          },
+          'Career Directions',
+        )
+        setContent((prev) => ({
+          ...prev,
+          careerDirections: normalizedDirections,
+        }))
+        setSavedMessage('Career Directions saved.')
+        toast.success(
+          'Career Directions saved',
+          'Career directions were updated.',
+        )
+      }
+    } catch (error) {
+      const msg =
+        error instanceof Error
+          ? error.message
+          : 'Section changes could not be saved.'
+      setSaveError(msg)
+      toast.error('Could not save section', msg)
+    } finally {
+      setSavingSection(null)
+    }
+  }
+
   async function handleSave(event: FormEvent) {
     event.preventDefault()
-    if (saving) return
+    if (isBusy) return
     const normalized: AboutPageContent = {
       ...content,
       principles: content.principles.map((p, idx) => ({
@@ -79,21 +220,23 @@ export default function AdminAboutPage() {
       })),
     }
 
-    setSaving(true)
+    setSavingSection('all')
     setSaveError('')
-    setSaved(false)
+    setSavedMessage('')
     try {
-      await updateSettings({
-        ...state.settings,
-        aboutPhotoUrl: normalized.aboutPhotoUrl,
-        aboutContent: normalized,
-      })
+      await updateSettings(
+        {
+          aboutPhotoUrl: normalized.aboutPhotoUrl,
+          aboutContent: normalized,
+        },
+        'About Page',
+      )
       await updateProfile({
         ...state.profile,
         aboutMe: normalized.lead,
       })
       setContent(normalized)
-      setSaved(true)
+      setSavedMessage('All About page sections saved.')
       toast.success('About page updated', 'About & Journey changes were saved.')
     } catch (error) {
       const msg =
@@ -103,7 +246,7 @@ export default function AdminAboutPage() {
       setSaveError(msg)
       toast.error('Could not save About page', msg)
     } finally {
-      setSaving(false)
+      setSavingSection(null)
     }
   }
 
@@ -125,9 +268,9 @@ export default function AdminAboutPage() {
         </div>
       </div>
 
-      {saved && (
+      {savedMessage && (
         <div className="admin-saved-banner" role="status">
-          About page content saved and synced to the database.
+          {savedMessage}
         </div>
       )}
       {saveError && (
@@ -170,7 +313,7 @@ export default function AdminAboutPage() {
                           ...prev,
                           aboutPhotoUrl: e.target.value,
                         }))
-                        setSaved(false)
+                        clearSaved()
                       }
                     }}
                     value={content.aboutPhotoUrl}
@@ -192,12 +335,25 @@ export default function AdminAboutPage() {
                 className="admin-input"
                 onChange={(e) => {
                   setContent((prev) => ({ ...prev, lead: e.target.value }))
-                  setSaved(false)
+                  clearSaved()
                 }}
                 rows={5}
                 value={content.lead}
               />
             </label>
+          </div>
+          <div className="admin-form-actions">
+            <AdminSubmitButton
+              disabled={uploadingPhoto || savingSection !== null}
+              idleLabel={
+                uploadingPhoto ? 'Uploading photo...' : 'Save About Me Profile'
+              }
+              isSubmitting={savingSection === 'profile'}
+              loadingLabel="Saving..."
+              onClick={() => handleSaveSection('profile')}
+              type="button"
+              variant="outline"
+            />
           </div>
         </section>
 
@@ -218,7 +374,7 @@ export default function AdminAboutPage() {
                     { year: '2026', title: '', detail: '' },
                   ],
                 }))
-                setSaved(false)
+                clearSaved()
               }}
               type="button"
             >
@@ -238,7 +394,7 @@ export default function AdminAboutPage() {
                         i === index ? { ...item, year: e.target.value } : item,
                       )
                       setContent((prev) => ({ ...prev, journey: next }))
-                      setSaved(false)
+                      clearSaved()
                     }}
                     type="text"
                     value={step.year}
@@ -253,7 +409,7 @@ export default function AdminAboutPage() {
                         i === index ? { ...item, title: e.target.value } : item,
                       )
                       setContent((prev) => ({ ...prev, journey: next }))
-                      setSaved(false)
+                      clearSaved()
                     }}
                     type="text"
                     value={step.title}
@@ -269,7 +425,7 @@ export default function AdminAboutPage() {
                       i === index ? { ...item, detail: e.target.value } : item,
                     )
                     setContent((prev) => ({ ...prev, journey: next }))
-                    setSaved(false)
+                    clearSaved()
                   }}
                   rows={2}
                   value={step.detail}
@@ -283,7 +439,7 @@ export default function AdminAboutPage() {
                       ...prev,
                       journey: prev.journey.filter((_, i) => i !== index),
                     }))
-                    setSaved(false)
+                    clearSaved()
                   }}
                   type="button"
                 >
@@ -292,6 +448,17 @@ export default function AdminAboutPage() {
               </div>
             </div>
           ))}
+          <div className="admin-form-actions">
+            <AdminSubmitButton
+              disabled={savingSection !== null}
+              idleLabel="Save Journey Timeline"
+              isSubmitting={savingSection === 'journey'}
+              loadingLabel="Saving..."
+              onClick={() => handleSaveSection('journey')}
+              type="button"
+              variant="outline"
+            />
+          </div>
         </section>
 
         {/* About Highlights */}
@@ -308,7 +475,7 @@ export default function AdminAboutPage() {
                   ...prev,
                   highlights: [...prev.highlights, { label: '', detail: '' }],
                 }))
-                setSaved(false)
+                clearSaved()
               }}
               type="button"
             >
@@ -327,7 +494,7 @@ export default function AdminAboutPage() {
                       i === index ? { ...h, label: e.target.value } : h,
                     )
                     setContent((prev) => ({ ...prev, highlights: next }))
-                    setSaved(false)
+                    clearSaved()
                   }}
                   type="text"
                   value={item.label}
@@ -342,7 +509,7 @@ export default function AdminAboutPage() {
                       i === index ? { ...h, detail: e.target.value } : h,
                     )
                     setContent((prev) => ({ ...prev, highlights: next }))
-                    setSaved(false)
+                    clearSaved()
                   }}
                   rows={2}
                   value={item.detail}
@@ -356,7 +523,7 @@ export default function AdminAboutPage() {
                       ...prev,
                       highlights: prev.highlights.filter((_, i) => i !== index),
                     }))
-                    setSaved(false)
+                    clearSaved()
                   }}
                   type="button"
                 >
@@ -365,6 +532,17 @@ export default function AdminAboutPage() {
               </div>
             </div>
           ))}
+          <div className="admin-form-actions">
+            <AdminSubmitButton
+              disabled={savingSection !== null}
+              idleLabel="Save About Highlights"
+              isSubmitting={savingSection === 'highlights'}
+              loadingLabel="Saving..."
+              onClick={() => handleSaveSection('highlights')}
+              type="button"
+              variant="outline"
+            />
+          </div>
         </section>
 
         {/* Working Principles & Career Directions */}
@@ -386,7 +564,7 @@ export default function AdminAboutPage() {
                       },
                     ],
                   }))
-                  setSaved(false)
+                  clearSaved()
                 }}
                 type="button"
               >
@@ -402,7 +580,7 @@ export default function AdminAboutPage() {
                       i === index ? { ...p, title: e.target.value } : p,
                     )
                     setContent((prev) => ({ ...prev, principles: next }))
-                    setSaved(false)
+                    clearSaved()
                   }}
                   placeholder="Principle title"
                   type="text"
@@ -415,7 +593,7 @@ export default function AdminAboutPage() {
                       i === index ? { ...p, detail: e.target.value } : p,
                     )
                     setContent((prev) => ({ ...prev, principles: next }))
-                    setSaved(false)
+                    clearSaved()
                   }}
                   placeholder="Description"
                   rows={2}
@@ -428,7 +606,7 @@ export default function AdminAboutPage() {
                       ...prev,
                       principles: prev.principles.filter((_, i) => i !== index),
                     }))
-                    setSaved(false)
+                    clearSaved()
                   }}
                   type="button"
                 >
@@ -436,6 +614,17 @@ export default function AdminAboutPage() {
                 </button>
               </div>
             ))}
+            <div className="admin-form-actions">
+              <AdminSubmitButton
+                disabled={savingSection !== null}
+                idleLabel="Save Working Principles"
+                isSubmitting={savingSection === 'principles'}
+                loadingLabel="Saving..."
+                onClick={() => handleSaveSection('principles')}
+                type="button"
+                variant="outline"
+              />
+            </div>
           </section>
 
           <section className="admin-card admin-panel admin-stack">
@@ -458,7 +647,7 @@ export default function AdminAboutPage() {
                       },
                     ],
                   }))
-                  setSaved(false)
+                  clearSaved()
                 }}
                 type="button"
               >
@@ -474,7 +663,7 @@ export default function AdminAboutPage() {
                       i === index ? { ...d, area: e.target.value } : d,
                     )
                     setContent((prev) => ({ ...prev, careerDirections: next }))
-                    setSaved(false)
+                    clearSaved()
                   }}
                   placeholder="Role / Area"
                   type="text"
@@ -487,7 +676,7 @@ export default function AdminAboutPage() {
                       i === index ? { ...d, detail: e.target.value } : d,
                     )
                     setContent((prev) => ({ ...prev, careerDirections: next }))
-                    setSaved(false)
+                    clearSaved()
                   }}
                   placeholder="Description"
                   rows={2}
@@ -502,7 +691,7 @@ export default function AdminAboutPage() {
                         (_, i) => i !== index,
                       ),
                     }))
-                    setSaved(false)
+                    clearSaved()
                   }}
                   type="button"
                 >
@@ -510,14 +699,27 @@ export default function AdminAboutPage() {
                 </button>
               </div>
             ))}
+            <div className="admin-form-actions">
+              <AdminSubmitButton
+                disabled={savingSection !== null}
+                idleLabel="Save Career Directions"
+                isSubmitting={savingSection === 'careerDirections'}
+                loadingLabel="Saving..."
+                onClick={() => handleSaveSection('careerDirections')}
+                type="button"
+                variant="outline"
+              />
+            </div>
           </section>
         </div>
 
         <div className="admin-form-actions">
           <AdminSubmitButton
-            disabled={uploadingPhoto}
-            idleLabel={uploadingPhoto ? 'Uploading photo...' : 'Save About Page'}
-            isSubmitting={saving}
+            disabled={uploadingPhoto || savingSection !== null}
+            idleLabel={
+              uploadingPhoto ? 'Uploading photo...' : 'Save All About Sections'
+            }
+            isSubmitting={savingSection === 'all'}
             loadingLabel="Saving..."
             type="submit"
           />

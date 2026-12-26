@@ -18,15 +18,20 @@ import { detectMediaFileType } from '@/lib/media-upload'
 
 const MAX_RESUME_BYTES = 10 * 1024 * 1024
 
+type ProfileSectionKey = 'photo' | 'personal' | 'socials' | 'resume'
+
 export default function AdminProfilePage() {
   const { state, createMediaAsset, updateProfile } = useAdminStore()
   const toast = useAdminToast()
   const [form, setForm] = useState<AdminProfile>(state.profile)
-  const [saved, setSaved] = useState(false)
+  const [savedMessage, setSavedMessage] = useState('')
   const [error, setError] = useState('')
   const [uploadingPhoto, setUploadingPhoto] = useState(false)
   const [uploadingResume, setUploadingResume] = useState(false)
-  const [saving, setSaving] = useState(false)
+  const [savingSection, setSavingSection] = useState<
+    ProfileSectionKey | 'all' | null
+  >(null)
+  const isBusy = savingSection !== null || uploadingPhoto || uploadingResume
 
   const photoInputRef = useRef<HTMLInputElement>(null)
   const resumeInputRef = useRef<HTMLInputElement>(null)
@@ -35,7 +40,7 @@ export default function AdminProfilePage() {
     key: K,
     value: AdminProfile[K],
   ) {
-    setSaved(false)
+    setSavedMessage('')
     setError('')
     setForm((prev) => ({ ...prev, [key]: value }))
   }
@@ -46,7 +51,7 @@ export default function AdminProfilePage() {
     if (!file) return
 
     setError('')
-    setSaved(false)
+    setSavedMessage('')
     setUploadingPhoto(true)
     try {
       const asset: Omit<AdminMediaAsset, 'id' | 'uploadedAt'> = {
@@ -93,7 +98,7 @@ export default function AdminProfilePage() {
     }
 
     setError('')
-    setSaved(false)
+    setSavedMessage('')
     setUploadingResume(true)
     try {
       const uploaded = await createMediaAsset(
@@ -148,9 +153,111 @@ export default function AdminProfilePage() {
     )
   }
 
+  async function handleSaveSection(section: ProfileSectionKey) {
+    if (isBusy) return
+    const fallbackFullName =
+      state.profile.fullName.trim() || form.fullName.trim()
+
+    let merged: AdminProfile
+    let label: string
+
+    if (section === 'photo') {
+      if (!fallbackFullName) {
+        setError('Full name is required before saving your photo.')
+        return
+      }
+      merged = {
+        ...state.profile,
+        fullName: fallbackFullName,
+        photoUrl: form.photoUrl,
+        photoMediaId: form.photoMediaId,
+      }
+      label = 'Profile photo'
+    } else if (section === 'personal') {
+      if (!form.fullName.trim()) {
+        setError('Full name is required.')
+        return
+      }
+      merged = {
+        ...state.profile,
+        fullName: form.fullName.trim(),
+        professionalTitle: form.professionalTitle.trim(),
+        shortIntroduction: form.shortIntroduction.trim(),
+        aboutMe: form.aboutMe.trim(),
+        location: form.location.trim(),
+        email: form.email.trim(),
+      }
+      label = 'Personal info'
+    } else if (section === 'socials') {
+      if (!fallbackFullName) {
+        setError('Full name is required before saving social links.')
+        return
+      }
+      merged = {
+        ...state.profile,
+        fullName: fallbackFullName,
+        githubUrl: form.githubUrl.trim(),
+        linkedinUrl: form.linkedinUrl.trim(),
+        otherLinks: form.otherLinks.filter(
+          (l) => l.label.trim() || l.url.trim(),
+        ),
+      }
+      label = 'Social links'
+    } else {
+      if (!fallbackFullName) {
+        setError('Full name is required before saving your resume.')
+        return
+      }
+      merged = {
+        ...state.profile,
+        fullName: fallbackFullName,
+        resumeMediaId: form.resumeMediaId,
+        resumeFileName: form.resumeFileName,
+        resumeFileUrl: form.resumeFileUrl,
+      }
+      label = 'Resume'
+    }
+
+    setSavingSection(section)
+    setError('')
+    setSavedMessage('')
+    try {
+      await updateProfile(merged)
+      if (section === 'personal') {
+        setForm((prev) => ({
+          ...prev,
+          fullName: merged.fullName,
+          professionalTitle: merged.professionalTitle,
+          shortIntroduction: merged.shortIntroduction,
+          aboutMe: merged.aboutMe,
+          location: merged.location,
+          email: merged.email,
+        }))
+      } else if (section === 'socials') {
+        setForm((prev) => ({
+          ...prev,
+          githubUrl: merged.githubUrl,
+          linkedinUrl: merged.linkedinUrl,
+          otherLinks: merged.otherLinks,
+        }))
+      }
+      setSavedMessage(`${label} saved.`)
+      toast.success(`${label} saved`, 'Saved to the database.')
+    } catch (saveError) {
+      const msg =
+        saveError instanceof Error
+          ? saveError.message
+          : `${label} could not be saved.`
+      setError(msg)
+      toast.error(`Could not save ${label.toLowerCase()}`, msg)
+    } finally {
+      setSavingSection(null)
+    }
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (saving || uploadingPhoto || uploadingResume) return
+    if (isBusy) return
     if (!form.fullName.trim()) {
       setError('Full name is required.')
       return
@@ -171,12 +278,13 @@ export default function AdminProfilePage() {
       ),
     }
 
-    setSaving(true)
+    setSavingSection('all')
     setError('')
+    setSavedMessage('')
     try {
       await updateProfile(cleaned)
       setForm(cleaned)
-      setSaved(true)
+      setSavedMessage('All profile changes saved.')
       toast.success('Profile updated', 'Your profile changes were saved to the database.')
     } catch (saveError) {
       const msg =
@@ -186,7 +294,7 @@ export default function AdminProfilePage() {
       setError(msg)
       toast.error('Could not save profile', msg)
     } finally {
-      setSaving(false)
+      setSavingSection(null)
     }
   }
 
@@ -233,7 +341,7 @@ export default function AdminProfilePage() {
                 <button
                   className="admin-btn admin-btn--outline"
                   onClick={() => photoInputRef.current?.click()}
-                  disabled={uploadingPhoto || saving}
+                  disabled={uploadingPhoto || savingSection !== null}
                   type="button"
                 >
                   {uploadingPhoto ? 'Uploading Photo…' : 'Upload / Change Photo'}
@@ -241,7 +349,7 @@ export default function AdminProfilePage() {
                 {form.photoUrl !== '/art/portrait-placeholder.svg' && (
                   <button
                     className="admin-inline-btn"
-                    disabled={uploadingPhoto || saving}
+                    disabled={uploadingPhoto || savingSection !== null}
                     onClick={() => {
                       updateField('photoUrl', '/art/portrait-placeholder.svg')
                       updateField('photoMediaId', '')
@@ -256,6 +364,19 @@ export default function AdminProfilePage() {
                 Recommended: square or 4:5 portrait · PNG, JPEG, WebP, or SVG
               </span>
             </div>
+          </div>
+          <div className="admin-form-actions">
+            <AdminSubmitButton
+              disabled={uploadingPhoto || savingSection !== null}
+              idleLabel={
+                uploadingPhoto ? 'Uploading photo...' : 'Save Profile Photo'
+              }
+              isSubmitting={savingSection === 'photo'}
+              loadingLabel="Saving..."
+              onClick={() => handleSaveSection('photo')}
+              type="button"
+              variant="outline"
+            />
           </div>
         </section>
 
@@ -330,6 +451,17 @@ export default function AdminProfilePage() {
               />
             </label>
           </div>
+          <div className="admin-form-actions">
+            <AdminSubmitButton
+              disabled={savingSection !== null}
+              idleLabel="Save Personal Info"
+              isSubmitting={savingSection === 'personal'}
+              loadingLabel="Saving..."
+              onClick={() => handleSaveSection('personal')}
+              type="button"
+              variant="outline"
+            />
+          </div>
         </section>
 
         <section className="admin-card admin-panel admin-form">
@@ -400,6 +532,17 @@ export default function AdminProfilePage() {
               ))}
             </div>
           )}
+          <div className="admin-form-actions">
+            <AdminSubmitButton
+              disabled={savingSection !== null}
+              idleLabel="Save Social Links"
+              isSubmitting={savingSection === 'socials'}
+              loadingLabel="Saving..."
+              onClick={() => handleSaveSection('socials')}
+              type="button"
+              variant="outline"
+            />
+          </div>
         </section>
 
         <section className="admin-card admin-panel admin-form">
@@ -429,7 +572,7 @@ export default function AdminProfilePage() {
             <div className="admin-form-actions">
               <button
                 className="admin-btn admin-btn--outline"
-                disabled={uploadingResume || saving}
+                disabled={uploadingResume || savingSection !== null}
                 onClick={() => resumeInputRef.current?.click()}
                 type="button"
               >
@@ -446,9 +589,9 @@ export default function AdminProfilePage() {
                   </a>
                   <button
                     className="admin-inline-btn admin-inline-btn--danger"
-                    disabled={uploadingResume || saving}
+                    disabled={uploadingResume || savingSection !== null}
                     onClick={() => {
-                      setSaved(false)
+                      setSavedMessage('')
                       setForm((prev) => ({
                         ...prev,
                         resumeMediaId: '',
@@ -464,6 +607,17 @@ export default function AdminProfilePage() {
               )}
             </div>
           </div>
+          <div className="admin-form-actions">
+            <AdminSubmitButton
+              disabled={uploadingResume || savingSection !== null}
+              idleLabel={uploadingResume ? 'Uploading PDF...' : 'Save Resume'}
+              isSubmitting={savingSection === 'resume'}
+              loadingLabel="Saving..."
+              onClick={() => handleSaveSection('resume')}
+              type="button"
+              variant="outline"
+            />
+          </div>
         </section>
 
         {error && (
@@ -472,21 +626,21 @@ export default function AdminProfilePage() {
           </div>
         )}
 
-        {saved && (
+        {savedMessage && (
           <div className="admin-saved-banner" role="status">
-            Profile changes saved.
+            {savedMessage}
           </div>
         )}
 
         <div className="admin-form-actions">
           <AdminSubmitButton
-            disabled={uploadingPhoto || uploadingResume}
+            disabled={uploadingPhoto || uploadingResume || savingSection !== null}
             idleLabel={
               uploadingPhoto || uploadingResume
                 ? 'Uploading file...'
-                : 'Save Changes'
+                : 'Save All Profile Changes'
             }
-            isSubmitting={saving}
+            isSubmitting={savingSection === 'all'}
             loadingLabel="Saving..."
             type="submit"
           />

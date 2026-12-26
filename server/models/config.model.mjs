@@ -121,6 +121,7 @@ export async function upsertProfileAndSocials(b) {
 
 export async function upsertWebsiteSettings(settingsObject) {
   const entries = Object.entries(settingsObject)
+  if (entries.length === 0) return
   const client = await pool.connect()
   try {
     await client.query('BEGIN')

@@ -38,10 +38,7 @@ export default function AdminLogoLoopPage() {
     setSaving(true)
     setUploadError('')
     try {
-      await updateSettings({
-        ...state.settings,
-        techLogos: ordered,
-      })
+      await updateSettings({ techLogos: ordered }, 'Tech Logo Loop')
       setLogos(ordered)
       setSaved(true)
       toast.success(successTitle, 'Changes were saved to the database.')
