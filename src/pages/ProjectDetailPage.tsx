@@ -345,16 +345,6 @@ export default function ProjectDetailPage() {
                 Repository <span aria-hidden="true">↗</span>
               </a>
             )}
-            {project.videoUrl && (
-              <a
-                className="button button--outline"
-                href={project.videoUrl}
-                rel="noreferrer"
-                target="_blank"
-              >
-                Video Presentation <span aria-hidden="true">↗</span>
-              </a>
-            )}
           </div>
         </div>
       </section>

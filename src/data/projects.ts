@@ -37,7 +37,6 @@ export type Project = {
   featured?: boolean
   githubUrl?: string
   demoUrl?: string
-  videoUrl?: string
   overview: {
     what: string
     why: string
@@ -78,7 +77,6 @@ export const projects: Project[] = [
     featured: true,
     githubUrl: 'https://github.com/your-username/ensemble',
     demoUrl: 'https://your-demo-link.example.com',
-    videoUrl: 'https://your-video-presentation.example.com',
     overview: {
       what: 'Ensemble is a collaborative platform built to connect creators and video editors around shared workspaces, communication, verification, and payments.',
       why: 'Independent creators often juggle scattered chat apps, file links, manual invoicing, and unverified collaborators. Ensemble consolidates those workflows into one structured system.',
