@@ -1,18 +1,22 @@
 # Vercel Blob media uploads
 
-Media Library uploads use short-lived presigned Vercel Blob `PUT` URLs issued via `@vercel/blob` (`issueSignedToken` + `presignUrl`). The browser uploads the file directly to Vercel Blob; the API then verifies the uploaded object with `head()` and stores its canonical Vercel Blob URL in `media_assets`.
+Media Library uploads use short-lived presigned Vercel Blob `PUT` URLs issued via `@vercel/blob` (`issueSignedToken` + `presignUrl`). The browser uploads the file directly to Vercel Blob; the API then verifies the uploaded object with `head()` and stores its URL in `media_assets`.
 
 ## Application configuration
 
-Connect a Vercel Blob store to the `portfoliov2` project in Vercel (or set `BLOB_READ_WRITE_TOKEN` locally in `.env` / `.env.local`).
+The project supports Vercel's custom `PORTFOLIO_BLOB_*` prefix (for the private `edmarkportfolio` store in `sin1`) and falls back to standard `BLOB_*` environment variables.
 
 ```env
-BLOB_READ_WRITE_TOKEN=vercel_blob_rw_...
-# Optional: defaults to "public" (matches the connected store's access mode)
-BLOB_ACCESS=public
+PORTFOLIO_BLOB_READ_WRITE_TOKEN=vercel_blob_rw_...
+PORTFOLIO_BLOB_STORE_ID=store_...
+# Optional: only needed if using handleUploadPresigned webhooks.
+# This app verifies uploads directly with head(), so the webhook key is not used.
+PORTFOLIO_BLOB_WEBHOOK_PUBLIC_KEY=...
+# Optional override: defaults to "private" when PORTFOLIO_BLOB_* is set, or "public" for BLOB_*.
+# PORTFOLIO_BLOB_ACCESS=private
 ```
 
-On Vercel, connected projects can authenticate with either `BLOB_READ_WRITE_TOKEN` or `BLOB_STORE_ID` + Vercel OIDC (`VERCEL_OIDC_TOKEN`). Never commit tokens to git.
+On Vercel, connected projects can authenticate with either `PORTFOLIO_BLOB_READ_WRITE_TOKEN` or `PORTFOLIO_BLOB_STORE_ID` + Vercel OIDC (`VERCEL_OIDC_TOKEN`). Never commit tokens to git.
 
 Local server env precedence is:
 
@@ -27,13 +31,16 @@ Local server env precedence is:
 2. API validates file metadata and mints a 5-minute presigned `PUT` URL scoped to `<folder>/<uuid>.<ext>` with exact `allowedContentTypes` and `maximumSizeInBytes`, `addRandomSuffix: false`, and `allowOverwrite: false`.
 3. Browser uploads the file directly via `PUT` with the `Content-Type` header.
 4. Admin client calls `POST /api/media` (or `PATCH /api/media/:id` when replacing an asset).
-5. API verifies the blob exists with `head()`, checks size and MIME compatibility, saves the canonical `result.url` in `media_assets`, and returns the stored URL.
+5. API verifies the blob exists with `head()`, checks size and MIME compatibility, and stores:
+   - `/api/media/<id>` for private stores (`PORTFOLIO_BLOB_*` default), or
+   - the canonical public `result.url` for public stores.
 
 ## Same-origin proxy endpoints
 
-The hero 3D badge profile image and resume PDF are served through same-origin API routes backed by Vercel Blob `get()`:
+Private blobs and profile assets are served through same-origin API routes backed by Vercel Blob `get()`:
 
-- `GET /api/profile/photo/:id` — avoids cross-origin canvas tainting on the swinging card.
+- `GET /api/media/:id` — streams managed media assets from private Vercel Blob storage with `ETag` / `If-None-Match` (`304`) support, sandboxed CSP for SVGs, and inline `Content-Disposition` for PDFs.
+- `GET /api/profile/photo/:id` — avoids cross-origin canvas tainting on the hero 3D swinging badge.
 - `GET /api/profile/resume/:id` — serves the resume as an attachment with a sanitized filename.
 
 If you configure an external `lanyardPhotoUrl`, that URL must return `Access-Control-Allow-Origin` for the site origin so the canvas can draw it.

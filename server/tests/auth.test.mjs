@@ -204,6 +204,7 @@ test('route table protects all admin and mutating CMS endpoints with auth middle
     ['GET', '/api/portfolio'],
     ['GET', '/api/profile/photo/:id'],
     ['GET', '/api/profile/resume/:id'],
+    ['GET', '/api/media/:id'],
     ['POST', '/api/messages'],
     ['POST', '/api/admin/auth/login'],
     ['GET', '/api/admin/auth/session'],

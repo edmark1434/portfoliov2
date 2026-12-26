@@ -32,28 +32,54 @@ export function isCompatibleContentType(actualContentType, expectedMimeType) {
 }
 
 export function getBlobConfig() {
-  const token = (process.env.BLOB_READ_WRITE_TOKEN || '').trim()
-  const storeId = (process.env.BLOB_STORE_ID || '').trim()
-  if (!token && !storeId) {
+  const portfolioToken = (
+    process.env.PORTFOLIO_BLOB_READ_WRITE_TOKEN || ''
+  ).trim()
+  const portfolioStoreId = (process.env.PORTFOLIO_BLOB_STORE_ID || '').trim()
+  const defaultToken = (process.env.BLOB_READ_WRITE_TOKEN || '').trim()
+  const defaultStoreId = (process.env.BLOB_STORE_ID || '').trim()
+
+  const usingPortfolioPrefix = Boolean(portfolioToken || portfolioStoreId)
+
+  let authOptions
+  if (portfolioToken) {
+    authOptions = { token: portfolioToken }
+  } else if (portfolioStoreId) {
+    authOptions = { storeId: portfolioStoreId }
+  } else if (defaultToken || defaultStoreId) {
+    authOptions = {}
+  } else {
     throw new Error(
-      'Vercel Blob is not configured. Set BLOB_READ_WRITE_TOKEN (or connect a store with BLOB_STORE_ID and OIDC).',
+      'Vercel Blob is not configured. Set PORTFOLIO_BLOB_READ_WRITE_TOKEN / PORTFOLIO_BLOB_STORE_ID (or BLOB_READ_WRITE_TOKEN / BLOB_STORE_ID).',
     )
   }
 
-  const access = (process.env.BLOB_ACCESS || 'public').trim().toLowerCase()
-  if (access !== 'public' && access !== 'private') {
+  const rawAccess = (
+    process.env.PORTFOLIO_BLOB_ACCESS ||
+    process.env.BLOB_ACCESS ||
+    (usingPortfolioPrefix ? 'private' : 'public')
+  )
+    .trim()
+    .toLowerCase()
+
+  if (rawAccess !== 'public' && rawAccess !== 'private') {
     throw new Error('BLOB_ACCESS must be either "public" or "private".')
   }
 
-  return { access }
+  return {
+    access: rawAccess,
+    isPrivate: rawAccess === 'private',
+    authOptions,
+  }
 }
 
 export async function createMediaUploadUrl(storageKey, mimeType, sizeBytes) {
-  const { access } = getBlobConfig()
+  const { access, authOptions } = getBlobConfig()
   const allowedContentTypes = getAllowedContentTypesForMime(mimeType)
   const validUntil = Date.now() + UPLOAD_URL_TTL_MS
 
   const token = await issueSignedToken({
+    ...authOptions,
     pathname: storageKey,
     operations: ['put'],
     allowedContentTypes,
@@ -80,10 +106,10 @@ export async function verifyUploadedMedia({
   mimeType,
   sizeBytes,
 }) {
-  getBlobConfig()
+  const { authOptions } = getBlobConfig()
   let result
   try {
-    result = await head(storageKey)
+    result = await head(storageKey, authOptions)
   } catch (error) {
     if (
       error instanceof BlobNotFoundError ||
@@ -103,26 +129,44 @@ export async function verifyUploadedMedia({
   }
 }
 
-export async function getMediaObject(storageKey) {
-  const { access } = getBlobConfig()
-  const result = await get(storageKey, { access })
-  if (!result || result.statusCode !== 200 || !result.stream) {
+export async function getMediaObject(storageKey, { ifNoneMatch } = {}) {
+  const { access, authOptions } = getBlobConfig()
+  const result = await get(storageKey, {
+    ...authOptions,
+    access,
+    ...(ifNoneMatch ? { ifNoneMatch } : {}),
+  })
+  if (!result) {
+    return null
+  }
+  if (result.statusCode === 304) {
+    return {
+      statusCode: 304,
+      body: null,
+      contentType: null,
+      etag: result.blob?.etag || null,
+      size: 0,
+    }
+  }
+  if (result.statusCode !== 200 || !result.stream) {
     return null
   }
 
   const body = Buffer.from(await new Response(result.stream).arrayBuffer())
   return {
+    statusCode: 200,
     body,
     contentType: result.blob?.contentType || null,
+    etag: result.blob?.etag || null,
     size: body.byteLength,
   }
 }
 
 export async function deleteMediaObject(storageKey) {
   if (!storageKey) return
-  getBlobConfig()
+  const { authOptions } = getBlobConfig()
   try {
-    await del(storageKey)
+    await del(storageKey, authOptions)
   } catch (error) {
     if (
       error instanceof BlobNotFoundError ||

@@ -3,6 +3,7 @@ import { logAudit } from '../config/db.mjs'
 import {
   createMediaUploadUrl,
   deleteMediaObject,
+  getBlobConfig,
   getMediaObject,
   verifyUploadedMedia,
 } from '../config/blob.mjs'
@@ -78,6 +79,66 @@ export async function getProfileResumeHandler(_req, res, params) {
     'X-Content-Type-Options': 'nosniff',
   })
   res.end(pdf.body)
+}
+
+export async function getMediaFileHandler(req, res, params) {
+  if (!isUuid(params.id)) {
+    sendJson(res, 400, { error: 'Invalid media ID.' })
+    return
+  }
+
+  const asset = await mediaModel.getMediaAssetById(params.id)
+  if (
+    !asset ||
+    !asset.storage_key ||
+    !isValidMediaStorageKey(asset.storage_key, asset.folder, asset.mime_type)
+  ) {
+    sendJson(res, 404, { error: 'Media file not found.' })
+    return
+  }
+
+  const ifNoneMatch =
+    typeof req.headers?.['if-none-match'] === 'string'
+      ? req.headers['if-none-match']
+      : undefined
+  const file = await getMediaObject(asset.storage_key, { ifNoneMatch })
+  if (!file) {
+    sendJson(res, 404, { error: 'Media file not found in storage.' })
+    return
+  }
+
+  if (file.statusCode === 304) {
+    const headers = {
+      'Cache-Control': 'public, max-age=3600, must-revalidate',
+      'X-Content-Type-Options': 'nosniff',
+    }
+    if (file.etag) {
+      headers.ETag = file.etag
+    }
+    res.writeHead(304, headers)
+    res.end()
+    return
+  }
+
+  const headers = {
+    'Content-Type': asset.mime_type,
+    'Content-Length': file.body.byteLength,
+    'Cache-Control': 'public, max-age=3600, must-revalidate',
+    'X-Content-Type-Options': 'nosniff',
+  }
+  if (file.etag) {
+    headers.ETag = file.etag
+  }
+  if (asset.mime_type === 'image/svg+xml') {
+    headers['Content-Security-Policy'] = "default-src 'none'; sandbox"
+  }
+  if (asset.mime_type === 'application/pdf') {
+    const safeName = sanitizeDownloadFileName(asset.file_name, 'document.pdf')
+    headers['Content-Disposition'] = `inline; filename="${safeName}"`
+  }
+
+  res.writeHead(200, headers)
+  res.end(file.body)
 }
 
 export async function createMediaUploadUrlHandler(req, res) {
@@ -165,8 +226,13 @@ export async function createMediaHandler(req, res) {
     return
   }
 
-  const fileUrl = verification.fileUrl
+  const { isPrivate } = getBlobConfig()
+  const preallocatedId = isPrivate ? randomUUID() : undefined
+  const fileUrl = isPrivate
+    ? `/api/media/${preallocatedId}`
+    : verification.fileUrl
   const created = await mediaModel.createMediaAsset({
+    ...(preallocatedId ? { id: preallocatedId } : {}),
     ...validated,
     storageKey: body.storageKey,
     fileUrl,
@@ -224,7 +290,9 @@ export async function updateMediaHandler(req, res, params) {
       sendJson(res, 400, { error: 'Uploaded file metadata does not match.' })
       return
     }
-    updatedUrl = verification.fileUrl
+    updatedUrl = getBlobConfig().isPrivate
+      ? `/api/media/${params.id}`
+      : verification.fileUrl
     updates = {
       ...validated,
       storageKey: body.storageKey,

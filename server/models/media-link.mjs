@@ -9,7 +9,7 @@ const STATIC_PLACEHOLDER_URLS = new Set([
   '/art/certificate-default.svg',
 ])
 
-const API_MEDIA_PATH_RE = /^\/api\/profile\/(?:photo|resume)\/([0-9a-f-]+)$/i
+const API_MEDIA_PATH_RE = /^\/api\/(?:profile\/(?:photo|resume)|media)\/([0-9a-f-]+)(?:\?.*)?$/i
 
 export async function resolveMediaAssetId(
   client,

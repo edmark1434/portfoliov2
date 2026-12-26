@@ -36,9 +36,31 @@ loadServerEnv()
 export const env = {
   port: Number(process.env.API_PORT || 4000),
   databaseUrl: process.env.DATABASE_URL || '',
-  blobReadWriteToken: (process.env.BLOB_READ_WRITE_TOKEN || '').trim(),
-  blobStoreId: (process.env.BLOB_STORE_ID || '').trim(),
-  blobAccess: (process.env.BLOB_ACCESS || 'public').trim().toLowerCase(),
+  blobReadWriteToken: (
+    process.env.PORTFOLIO_BLOB_READ_WRITE_TOKEN ||
+    process.env.BLOB_READ_WRITE_TOKEN ||
+    ''
+  ).trim(),
+  blobStoreId: (
+    process.env.PORTFOLIO_BLOB_STORE_ID ||
+    process.env.BLOB_STORE_ID ||
+    ''
+  ).trim(),
+  blobWebhookPublicKey: (
+    process.env.PORTFOLIO_BLOB_WEBHOOK_PUBLIC_KEY ||
+    process.env.BLOB_WEBHOOK_PUBLIC_KEY ||
+    ''
+  ).trim(),
+  blobAccess: (
+    process.env.PORTFOLIO_BLOB_ACCESS ||
+    process.env.BLOB_ACCESS ||
+    (process.env.PORTFOLIO_BLOB_READ_WRITE_TOKEN ||
+    process.env.PORTFOLIO_BLOB_STORE_ID
+      ? 'private'
+      : 'public')
+  )
+    .trim()
+    .toLowerCase(),
   turnstileSiteKey: (
     process.env.TURNSTILE_SITE_KEY ||
     process.env.VITE_TURNSTILE_SITE_KEY ||

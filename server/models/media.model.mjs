@@ -40,6 +40,27 @@ export async function getProfileResume(id) {
 }
 
 export async function createMediaAsset(b) {
+  if (b.id) {
+    const result = await pool.query(
+      `INSERT INTO media_assets (id, file_name, storage_key, file_url, mime_type, file_size, folder)
+       VALUES ($1,$2,$3,$4,$5,$6,$7)
+       RETURNING id, created_at`,
+      [
+        b.id,
+        b.fileName,
+        b.storageKey,
+        b.fileUrl,
+        b.mimeType,
+        b.sizeBytes,
+        b.folder,
+      ],
+    )
+    return {
+      id: result.rows[0].id,
+      uploadedAt: formatDateYmd(result.rows[0].created_at),
+    }
+  }
+
   const result = await pool.query(
     `INSERT INTO media_assets (file_name, storage_key, file_url, mime_type, file_size, folder)
      VALUES ($1,$2,$3,$4,$5,$6)

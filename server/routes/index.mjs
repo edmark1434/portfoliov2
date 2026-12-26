@@ -49,6 +49,7 @@ import {
   createMediaHandler,
   createMediaUploadUrlHandler,
   deleteMediaHandler,
+  getMediaFileHandler,
   getProfilePhotoHandler,
   getProfileResumeHandler,
   updateMediaHandler,
@@ -191,6 +192,7 @@ export const routes = [
   // Media
   compileRoute('GET', '/api/profile/photo/:id', getProfilePhotoHandler),
   compileRoute('GET', '/api/profile/resume/:id', getProfileResumeHandler),
+  compileRoute('GET', '/api/media/:id', getMediaFileHandler),
   compileRoute('POST', '/api/media/upload-url', createMediaUploadUrlHandler, {
     auth: 'admin',
   }),
