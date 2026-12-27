@@ -210,7 +210,7 @@ export default function AdminSkillsPage() {
         </div>
 
         <div className="admin-table-wrap">
-          <table className="admin-table">
+          <table className="admin-table admin-table--responsive">
             <thead>
               <tr>
                 <th>Skill</th>
@@ -221,7 +221,7 @@ export default function AdminSkillsPage() {
             </thead>
             <tbody>
               {filtered.length === 0 ? (
-                <tr>
+                <tr className="admin-empty-row">
                   <td className="admin-empty-cell" colSpan={4}>
                     No skills match your search or filters.
                   </td>
@@ -239,7 +239,7 @@ export default function AdminSkillsPage() {
 
                   return (
                     <tr key={skill.id}>
-                      <td>
+                      <td className="admin-cell-primary" data-label="Skill">
                         <div className="admin-project-cell">
                           <button
                             className="admin-project-title admin-inline-btn"
@@ -264,13 +264,13 @@ export default function AdminSkillsPage() {
                             : ''}
                         </div>
                       </td>
-                      <td>{skill.category}</td>
-                      <td>
+                      <td data-label="Category">{skill.category}</td>
+                      <td data-label="Level">
                         <span className="admin-status admin-status--published">
                           {skill.level}
                         </span>
                       </td>
-                      <td className="admin-td-right">
+                      <td className="admin-td-right admin-cell-actions" data-label="Actions">
                         <div className="admin-row-actions">
                           <button
                             className="admin-inline-btn"

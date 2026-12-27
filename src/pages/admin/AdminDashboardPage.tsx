@@ -118,7 +118,7 @@ export default function AdminDashboardPage() {
         </div>
 
         <div className="admin-table-wrap">
-          <table className="admin-table">
+          <table className="admin-table admin-table--responsive">
             <thead>
               <tr>
                 <th>Collection</th>
@@ -137,17 +137,19 @@ export default function AdminDashboardPage() {
                 const archived = items.filter((i) => i.status === 'Archived').length
                 return (
                   <tr key={row.key}>
-                    <td>
+                    <td className="admin-cell-primary" data-label="Collection">
                       <strong>{row.label}</strong>
                     </td>
-                    <td className="admin-mono-cell">{published}</td>
-                    <td className="admin-mono-cell">{draft}</td>
-                    <td className="admin-mono-cell">{archived}</td>
-                    <td className="admin-mono-cell">{items.length}</td>
-                    <td className="admin-td-right">
-                      <Link className="admin-inline-link" to={row.to}>
-                        Manage →
-                      </Link>
+                    <td className="admin-mono-cell" data-label="Published">{published}</td>
+                    <td className="admin-mono-cell" data-label="Draft">{draft}</td>
+                    <td className="admin-mono-cell" data-label="Archived">{archived}</td>
+                    <td className="admin-mono-cell" data-label="Total">{items.length}</td>
+                    <td className="admin-td-right admin-cell-actions" data-label="Action">
+                      <div className="admin-row-actions">
+                        <Link className="admin-inline-link" to={row.to}>
+                          Manage →
+                        </Link>
+                      </div>
                     </td>
                   </tr>
                 )

@@ -277,7 +277,7 @@ export default function AdminCertificatesPage() {
         </div>
 
         <div className="admin-table-wrap">
-          <table className="admin-table">
+          <table className="admin-table admin-table--responsive">
             <thead>
               <tr>
                 <th>Certificate</th>
@@ -293,7 +293,7 @@ export default function AdminCertificatesPage() {
                 const credStatus = getCredentialStatus(cert)
                 return (
                   <tr key={cert.id}>
-                    <td>
+                    <td className="admin-cell-primary" data-label="Certificate">
                       <div className="admin-table-title">
                         <strong>{cert.title}</strong>
                         <span>
@@ -302,9 +302,9 @@ export default function AdminCertificatesPage() {
                         </span>
                       </div>
                     </td>
-                    <td>{cert.category}</td>
-                    <td>{getCertificateYear(cert.issueDate)}</td>
-                    <td>
+                    <td data-label="Category">{cert.category}</td>
+                    <td data-label="Date">{getCertificateYear(cert.issueDate)}</td>
+                    <td data-label="Status">
                       <span
                         className={`admin-status-pill ${
                           cert.isPublished
@@ -315,7 +315,7 @@ export default function AdminCertificatesPage() {
                         {cert.isPublished ? 'Published' : 'Draft'}
                       </span>
                     </td>
-                    <td>
+                    <td data-label="Order">
                       <div className="admin-order-controls">
                         <span className="mono-label">{cert.sortOrder}</span>
                         <button
@@ -338,7 +338,7 @@ export default function AdminCertificatesPage() {
                         </button>
                       </div>
                     </td>
-                    <td className="admin-th-right">
+                    <td className="admin-td-right admin-cell-actions" data-label="Actions">
                       <div className="admin-row-actions">
                         <button
                           className="admin-chip"
@@ -386,7 +386,7 @@ export default function AdminCertificatesPage() {
                 )
               })}
               {filtered.length === 0 && (
-                <tr>
+                <tr className="admin-empty-row">
                   <td className="admin-empty-cell" colSpan={6}>
                     No certificates match your current filters.
                   </td>

@@ -204,7 +204,7 @@ export default function AdminBlogPage() {
         </div>
 
         <div className="admin-table-wrap">
-          <table className="admin-table">
+          <table className="admin-table admin-table--responsive">
             <thead>
               <tr>
                 <th>Title</th>
@@ -216,7 +216,7 @@ export default function AdminBlogPage() {
             </thead>
             <tbody>
               {filtered.length === 0 ? (
-                <tr>
+                <tr className="admin-empty-row">
                   <td className="admin-empty-cell" colSpan={5}>
                     No articles match your search or filters.
                   </td>
@@ -224,7 +224,7 @@ export default function AdminBlogPage() {
               ) : (
                 filtered.map((article) => (
                   <tr key={article.id}>
-                    <td>
+                    <td className="admin-cell-primary" data-label="Title">
                       <button
                         className="admin-project-title admin-inline-btn"
                         onClick={() =>
@@ -242,16 +242,16 @@ export default function AdminBlogPage() {
                           : ''}
                       </div>
                     </td>
-                    <td>{article.category}</td>
-                    <td>
+                    <td data-label="Category">{article.category}</td>
+                    <td data-label="Status">
                       <span
                         className={`admin-status admin-status--${article.status.toLowerCase()}`}
                       >
                         {article.status}
                       </span>
                     </td>
-                    <td className="admin-mono-cell">{article.updatedAt}</td>
-                    <td className="admin-td-right">
+                    <td className="admin-mono-cell" data-label="Updated">{article.updatedAt}</td>
+                    <td className="admin-td-right admin-cell-actions" data-label="Actions">
                       <div className="admin-row-actions">
                         <button
                           className="admin-inline-btn"

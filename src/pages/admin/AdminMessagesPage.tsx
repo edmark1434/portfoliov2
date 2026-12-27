@@ -23,6 +23,7 @@ export default function AdminMessagesPage() {
   const [selectedId, setSelectedId] = useState<string | null>(
     state.messages.find((m) => !m.archived && !m.spam)?.id ?? null,
   )
+  const [mobileDetailOpen, setMobileDetailOpen] = useState(false)
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false)
   const [busyAction, setBusyAction] = useState(false)
 
@@ -59,6 +60,7 @@ export default function AdminMessagesPage() {
 
   function handleSelectMessage(msg: CmsMessage) {
     setSelectedId(msg.id)
+    setMobileDetailOpen(true)
     setConfirmDeleteOpen(false)
     if (!msg.read) {
       void markMessageRead(msg.id, true).catch(() => {})
@@ -73,6 +75,7 @@ export default function AdminMessagesPage() {
       await deleteMessage(target.id)
       setConfirmDeleteOpen(false)
       setSelectedId(null)
+      setMobileDetailOpen(false)
       toast.success('Message deleted', `“${target.subject}” was removed.`)
     } catch (err) {
       toast.error(
@@ -167,6 +170,7 @@ export default function AdminMessagesPage() {
                 key={tab.key}
                 onClick={() => {
                   setActiveTab(tab.key)
+                  setMobileDetailOpen(false)
                   setConfirmDeleteOpen(false)
                 }}
                 type="button"
@@ -191,7 +195,9 @@ export default function AdminMessagesPage() {
           </div>
         </div>
 
-        <div className="admin-two-col admin-messages-grid">
+        <div
+          className={`admin-two-col admin-messages-grid${mobileDetailOpen && selected ? ' is-mobile-detail-open' : ''}`}
+        >
           <div className="admin-messages-list-pane">
             <div className="admin-panel-header">
               <p className="admin-eyebrow">Sender List</p>
@@ -228,6 +234,13 @@ export default function AdminMessagesPage() {
           <div className="admin-messages-detail-pane">
             {selected ? (
               <div className="admin-message-detail">
+                <button
+                  className="admin-mobile-back-btn"
+                  onClick={() => setMobileDetailOpen(false)}
+                  type="button"
+                >
+                  ← Back to Messages
+                </button>
                 <div className="admin-panel-header">
                   <div>
                     <p className="admin-eyebrow">Message Details</p>

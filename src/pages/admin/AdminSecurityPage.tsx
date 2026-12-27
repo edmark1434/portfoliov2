@@ -385,7 +385,7 @@ export default function AdminSecurityPage() {
             value={currentPassword}
             visible={showCurrentPassword}
           />
-          <div />
+          <div aria-hidden="true" className="admin-form-spacer" />
 
           <PasswordField
             autoComplete="new-password"

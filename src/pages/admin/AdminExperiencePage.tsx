@@ -216,7 +216,7 @@ export default function AdminExperiencePage() {
         </div>
 
         <div className="admin-table-wrap">
-          <table className="admin-table">
+          <table className="admin-table admin-table--responsive">
             <thead>
               <tr>
                 <th>Position</th>
@@ -228,7 +228,7 @@ export default function AdminExperiencePage() {
             </thead>
             <tbody>
               {filtered.length === 0 ? (
-                <tr>
+                <tr className="admin-empty-row">
                   <td className="admin-empty-cell" colSpan={5}>
                     No experience entries match your search or filters.
                   </td>
@@ -236,7 +236,7 @@ export default function AdminExperiencePage() {
               ) : (
                 filtered.map((entry) => (
                   <tr key={entry.id}>
-                    <td>
+                    <td className="admin-cell-primary" data-label="Position">
                       <div className="admin-project-cell">
                         <button
                           className="admin-project-title admin-inline-btn"
@@ -256,18 +256,18 @@ export default function AdminExperiencePage() {
                         #{entry.displayOrder} · {entry.location || 'Location not set'}
                       </div>
                     </td>
-                    <td>{entry.organization}</td>
-                    <td className="admin-mono-cell">
+                    <td data-label="Organization">{entry.organization}</td>
+                    <td className="admin-mono-cell" data-label="Period">
                       {formatExperiencePeriod(entry)}
                     </td>
-                    <td>
+                    <td data-label="Status">
                       <span
                         className={`admin-status admin-status--${entry.status.toLowerCase()}`}
                       >
                         {entry.status}
                       </span>
                     </td>
-                    <td className="admin-td-right">
+                    <td className="admin-td-right admin-cell-actions" data-label="Actions">
                       <div className="admin-row-actions">
                         <button
                           className="admin-inline-btn"

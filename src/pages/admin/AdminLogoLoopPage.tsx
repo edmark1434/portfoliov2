@@ -249,7 +249,7 @@ export default function AdminLogoLoopPage() {
       {/* Existing logos table */}
       <div className="admin-card admin-panel">
         <div className="admin-table-wrap">
-          <table className="admin-table">
+          <table className="admin-table admin-table--responsive">
             <thead>
               <tr>
                 <th>Logo</th>
@@ -263,7 +263,7 @@ export default function AdminLogoLoopPage() {
             <tbody>
               {logos.map((logo, index) => (
                 <tr key={logo.id}>
-                  <td>
+                  <td className="admin-cell-primary" data-label="Logo">
                     <div className="admin-logo-cell">
                       {logo.imageUrl ? (
                         <img
@@ -285,7 +285,7 @@ export default function AdminLogoLoopPage() {
                       </label>
                     </div>
                   </td>
-                  <td>
+                  <td className="admin-cell-stack" data-label="Name">
                     <input
                       aria-label={`Logo name for ${logo.name}`}
                       className="admin-input"
@@ -302,7 +302,7 @@ export default function AdminLogoLoopPage() {
                       value={logo.name}
                     />
                   </td>
-                  <td>
+                  <td data-label="Hover Color">
                     <input
                       aria-label={`Hover color for ${logo.name}`}
                       onChange={(e) =>
@@ -318,7 +318,7 @@ export default function AdminLogoLoopPage() {
                       value={logo.hoverColor || '#B38B6D'}
                     />
                   </td>
-                  <td>
+                  <td data-label="Status">
                     <span
                       className={`admin-status-pill ${
                         logo.visible
@@ -329,7 +329,7 @@ export default function AdminLogoLoopPage() {
                       {logo.visible ? 'Visible' : 'Hidden'}
                     </span>
                   </td>
-                  <td>
+                  <td data-label="Order">
                     <div className="admin-order-controls">
                       <button
                         aria-label={`Move ${logo.name} up`}
@@ -349,7 +349,7 @@ export default function AdminLogoLoopPage() {
                       </button>
                     </div>
                   </td>
-                  <td className="admin-th-right">
+                  <td className="admin-td-right admin-cell-actions" data-label="Actions">
                     <div className="admin-row-actions">
                       <button
                         className="admin-chip"

@@ -1,7 +1,8 @@
 'use client'
 
-import { useState, type PropsWithChildren } from 'react'
+import { useEffect, useRef, useState, type PropsWithChildren } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
+import { Bell, X } from 'lucide-react'
 import { useAdminAuth } from '@/context/admin-auth'
 import { useAdminStore } from '@/context/admin-store'
 
@@ -39,10 +40,51 @@ const routeTitles: Record<string, string> = {
 export default function AdminLayout({ children }: PropsWithChildren) {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [notificationsOpen, setNotificationsOpen] = useState(false)
+  const notifRef = useRef<HTMLDivElement>(null)
   const { pathname } = useLocation()
   const navigate = useNavigate()
   const { user, logout } = useAdminAuth()
   const { state, dbStatus } = useAdminStore()
+
+  useEffect(() => {
+    if (!sidebarOpen) return
+    const prevOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setSidebarOpen(false)
+        setNotificationsOpen(false)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.body.style.overflow = prevOverflow
+      window.removeEventListener('keydown', onKeyDown)
+    }
+  }, [sidebarOpen])
+
+  useEffect(() => {
+    if (!notificationsOpen) return
+    const onMouseDown = (event: MouseEvent) => {
+      if (
+        notifRef.current &&
+        !notifRef.current.contains(event.target as Node)
+      ) {
+        setNotificationsOpen(false)
+      }
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setNotificationsOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', onMouseDown)
+    window.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('mousedown', onMouseDown)
+      window.removeEventListener('keydown', onKeyDown)
+    }
+  }, [notificationsOpen])
 
   const unreadMessages = state.messages.filter(
     (m) => !m.read && !m.archived && !m.spam,
@@ -156,9 +198,17 @@ export default function AdminLayout({ children }: PropsWithChildren) {
               <small>Admin workspace</small>
             </span>
           </Link>
+          <button
+            aria-label="Close sidebar"
+            className="admin-sidebar-close"
+            onClick={() => setSidebarOpen(false)}
+            type="button"
+          >
+            <X aria-hidden="true" size={18} />
+          </button>
         </div>
 
-        <nav className="admin-nav">
+        <nav className="admin-nav" data-lenis-prevent>
           {navGroups.map((group) => (
             <div className="admin-nav-group" key={group.heading}>
               <p className="admin-nav-heading">{group.heading}</p>
@@ -185,7 +235,28 @@ export default function AdminLayout({ children }: PropsWithChildren) {
         </nav>
 
         <div className="admin-sidebar-footer">
-          <Link className="admin-footer-action" to="/">
+          <div className="admin-sidebar-status">
+            <span className="admin-eyebrow">Database</span>
+            <span
+              className={`admin-status ${dbStatus === 'connected' ? 'admin-status--published' : 'admin-status--draft'}`}
+              title={
+                dbStatus === 'connected'
+                  ? 'Connected to PostgreSQL API'
+                  : 'API server offline — saving to browser localStorage'
+              }
+            >
+              {dbStatus === 'connected'
+                ? 'DB Connected'
+                : dbStatus === 'connecting'
+                  ? 'Connecting…'
+                  : 'Local Mode'}
+            </span>
+          </div>
+          <Link
+            className="admin-footer-action"
+            onClick={() => setSidebarOpen(false)}
+            to="/"
+          >
             View Website <span aria-hidden="true">↗</span>
           </Link>
           <button
@@ -211,7 +282,7 @@ export default function AdminLayout({ children }: PropsWithChildren) {
               <span />
               <span />
             </button>
-            <div>
+            <div className="admin-topbar-heading">
               <nav aria-label="Breadcrumb" className="admin-breadcrumbs">
                 <span>Admin</span>
                 <span aria-hidden="true">/</span>
@@ -223,7 +294,7 @@ export default function AdminLayout({ children }: PropsWithChildren) {
 
           <div className="admin-topbar-right">
             <span
-              className={`admin-status ${dbStatus === 'connected' ? 'admin-status--published' : 'admin-status--draft'}`}
+              className={`admin-status admin-topbar-status ${dbStatus === 'connected' ? 'admin-status--published' : 'admin-status--draft'}`}
               title={
                 dbStatus === 'connected'
                   ? 'Connected to PostgreSQL API'
@@ -240,7 +311,7 @@ export default function AdminLayout({ children }: PropsWithChildren) {
               View Website <span aria-hidden="true">↗</span>
             </Link>
 
-            <div className="admin-notif-wrap">
+            <div className="admin-notif-wrap" ref={notifRef}>
               <button
                 aria-expanded={notificationsOpen}
                 aria-label={`Notifications (${unreadMessages.length} unread)`}
@@ -248,6 +319,7 @@ export default function AdminLayout({ children }: PropsWithChildren) {
                 onClick={() => setNotificationsOpen((open) => !open)}
                 type="button"
               >
+                <Bell aria-hidden="true" size={15} />
                 <span className="admin-notif-label">Inbox</span>
                 <span className="admin-notif-count">{unreadMessages.length}</span>
               </button>

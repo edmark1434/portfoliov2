@@ -229,7 +229,7 @@ export default function AdminProjectsPage() {
         </div>
 
         <div className="admin-table-wrap">
-          <table className="admin-table">
+          <table className="admin-table admin-table--responsive">
             <thead>
               <tr>
                 <th>Thumbnail</th>
@@ -241,7 +241,7 @@ export default function AdminProjectsPage() {
             </thead>
             <tbody>
               {paginated.length === 0 ? (
-                <tr>
+                <tr className="admin-empty-row">
                   <td className="admin-empty-cell" colSpan={5}>
                     No projects match your current search or filters.
                   </td>
@@ -249,7 +249,7 @@ export default function AdminProjectsPage() {
               ) : (
                 paginated.map((project) => (
                   <tr key={project.id}>
-                    <td className="admin-thumb-cell">
+                    <td className="admin-thumb-cell" data-label="Thumbnail">
                       <div className="admin-thumb">
                         <img
                           alt={`${project.title} thumbnail`}
@@ -257,7 +257,7 @@ export default function AdminProjectsPage() {
                         />
                       </div>
                     </td>
-                    <td>
+                    <td className="admin-cell-primary" data-label="Project">
                       <div className="admin-project-cell">
                         <button
                           className="admin-project-title admin-inline-btn"
@@ -277,15 +277,15 @@ export default function AdminProjectsPage() {
                         #{project.displayOrder} · /projects/{project.slug}
                       </div>
                     </td>
-                    <td>{project.category}</td>
-                    <td>
+                    <td data-label="Category">{project.category}</td>
+                    <td data-label="Status">
                       <span
                         className={`admin-status admin-status--${project.status.toLowerCase()}`}
                       >
                         {project.status === 'Published' ? 'Live' : project.status}
                       </span>
                     </td>
-                    <td className="admin-td-right">
+                    <td className="admin-td-right admin-cell-actions" data-label="Actions">
                       <div className="admin-row-actions">
                         <button
                           className="admin-inline-btn"

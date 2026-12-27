@@ -128,7 +128,7 @@ export default function AdminEducationPage() {
 
       <div className="admin-card admin-panel">
         <div className="admin-table-wrap">
-          <table className="admin-table">
+          <table className="admin-table admin-table--responsive">
             <thead>
               <tr>
                 <th>Institution</th>
@@ -140,7 +140,7 @@ export default function AdminEducationPage() {
             </thead>
             <tbody>
               {sorted.length === 0 ? (
-                <tr>
+                <tr className="admin-empty-row">
                   <td className="admin-empty-cell" colSpan={5}>
                     No education records yet. Add your school or degree to get started.
                   </td>
@@ -148,7 +148,7 @@ export default function AdminEducationPage() {
               ) : (
                 sorted.map((entry) => (
                   <tr key={entry.id}>
-                    <td>
+                    <td className="admin-cell-primary" data-label="Institution">
                       <div className="admin-project-cell">
                         <button
                           className="admin-project-title admin-inline-btn"
@@ -168,18 +168,18 @@ export default function AdminEducationPage() {
                         #{entry.displayOrder} · {entry.location || 'Location not set'}
                       </div>
                     </td>
-                    <td>{entry.degree}</td>
-                    <td className="admin-mono-cell">
+                    <td data-label="Degree / Program">{entry.degree}</td>
+                    <td className="admin-mono-cell" data-label="Period">
                       {formatEducationPeriod(entry)}
                     </td>
-                    <td>
+                    <td data-label="Status">
                       <span
                         className={`admin-status admin-status--${entry.status.toLowerCase()}`}
                       >
                         {entry.status}
                       </span>
                     </td>
-                    <td className="admin-td-right">
+                    <td className="admin-td-right admin-cell-actions" data-label="Actions">
                       <div className="admin-row-actions">
                         <button
                           className="admin-inline-btn"

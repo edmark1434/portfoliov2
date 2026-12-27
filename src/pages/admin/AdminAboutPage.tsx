@@ -292,7 +292,7 @@ export default function AdminAboutPage() {
                   className="admin-profile-thumb"
                   src={content.aboutPhotoUrl || '/art/portrait-placeholder.svg'}
                 />
-                <div className="admin-stack" style={{ flex: 1 }}>
+                <div className="admin-stack" style={{ flex: 1, minWidth: 0 }}>
                   <input
                     accept="image/*"
                     className="admin-input"

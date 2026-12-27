@@ -286,7 +286,7 @@ function CollectionCrudView({ collection }: { collection: CollectionKey }) {
         </div>
 
         <div className="admin-table-wrap">
-          <table className="admin-table">
+          <table className="admin-table admin-table--responsive">
             <thead>
               <tr>
                 <th>Title</th>
@@ -298,7 +298,7 @@ function CollectionCrudView({ collection }: { collection: CollectionKey }) {
             </thead>
             <tbody>
               {filteredItems.length === 0 ? (
-                <tr>
+                <tr className="admin-empty-row">
                   <td className="admin-empty-cell" colSpan={5}>
                     No {meta.title.toLowerCase()} in this status yet.
                   </td>
@@ -306,18 +306,18 @@ function CollectionCrudView({ collection }: { collection: CollectionKey }) {
               ) : (
                 filteredItems.map((item) => (
                   <tr key={item.id}>
-                    <td>
+                    <td className="admin-cell-primary" data-label="Title">
                       <strong>{item.title}</strong>
                       <div className="admin-row-sub">{item.subtitle}</div>
                     </td>
-                    <td>{item.category}</td>
-                    <td>
+                    <td data-label="Category">{item.category}</td>
+                    <td data-label="Status">
                       <span className={`admin-status admin-status--${item.status.toLowerCase()}`}>
                         {item.status}
                       </span>
                     </td>
-                    <td className="admin-mono-cell">{item.updatedAt}</td>
-                    <td className="admin-td-right">
+                    <td className="admin-mono-cell" data-label="Updated">{item.updatedAt}</td>
+                    <td className="admin-td-right admin-cell-actions" data-label="Actions">
                       <div className="admin-row-actions">
                         <button
                           className="admin-inline-btn"
@@ -452,7 +452,7 @@ function WebsiteOverviewView() {
         </Link>
       </div>
       <div className="admin-table-wrap">
-        <table className="admin-table">
+        <table className="admin-table admin-table--responsive">
           <thead>
             <tr>
               <th>Page</th>
@@ -465,20 +465,22 @@ function WebsiteOverviewView() {
           <tbody>
             {publicPages.map((page) => (
               <tr key={page.path}>
-                <td>
+                <td className="admin-cell-primary" data-label="Page">
                   <strong>{page.name}</strong>
                 </td>
-                <td className="admin-mono-cell">{page.path}</td>
-                <td>
+                <td className="admin-mono-cell" data-label="Route">{page.path}</td>
+                <td data-label="Status">
                   <span className="admin-status admin-status--published">
                     {page.status}
                   </span>
                 </td>
-                <td>{page.note}</td>
-                <td className="admin-td-right">
-                  <Link className="admin-inline-link" to={page.path}>
-                    View ↗
-                  </Link>
+                <td data-label="Summary">{page.note}</td>
+                <td className="admin-td-right admin-cell-actions" data-label="Preview">
+                  <div className="admin-row-actions">
+                    <Link className="admin-inline-link" to={page.path}>
+                      View ↗
+                    </Link>
+                  </div>
                 </td>
               </tr>
             ))}

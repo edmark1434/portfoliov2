@@ -56,6 +56,7 @@ export default function AdminMediaPage() {
 
   const uploadInputRef = useRef<HTMLInputElement>(null)
   const replaceInputRef = useRef<HTMLInputElement>(null)
+  const detailsSectionRef = useRef<HTMLElement>(null)
 
   const [query, setQuery] = useState('')
   const [folderFilter, setFolderFilter] = useState<'All' | MediaFolder>('All')
@@ -252,6 +253,19 @@ export default function AdminMediaPage() {
     filtered.find((asset) => asset.id === selectedId) ?? filtered[0] ?? null
   const selectedUsage = selected ? getUsageLocations(selected) : []
 
+  function handleSelectAsset(id: string) {
+    setSelectedId(id)
+    setConfirmDeleteOpen(false)
+    if (window.innerWidth <= 860) {
+      requestAnimationFrame(() => {
+        detailsSectionRef.current?.scrollIntoView({
+          behavior: 'smooth',
+          block: 'nearest',
+        })
+      })
+    }
+  }
+
   async function handleDeleteSelected() {
     if (!selected) return
     const target = selected
@@ -437,10 +451,7 @@ export default function AdminMediaPage() {
                   aria-pressed={isSelected}
                   className={`admin-media-tile${isSelected ? ' is-selected' : ''}`}
                   key={asset.id}
-                  onClick={() => {
-                    setSelectedId(asset.id)
-                    setConfirmDeleteOpen(false)
-                  }}
+                  onClick={() => handleSelectAsset(asset.id)}
                   type="button"
                 >
                   <div className="admin-media-thumb">
@@ -464,7 +475,7 @@ export default function AdminMediaPage() {
           </div>
         ) : (
           <div className="admin-table-wrap">
-            <table className="admin-table">
+            <table className="admin-table admin-table--responsive">
               <thead>
                 <tr>
                   <th>Preview</th>
@@ -482,12 +493,9 @@ export default function AdminMediaPage() {
                     <tr
                       className={isSelected ? 'admin-row-selected' : undefined}
                       key={asset.id}
-                      onClick={() => {
-                        setSelectedId(asset.id)
-                        setConfirmDeleteOpen(false)
-                      }}
+                      onClick={() => handleSelectAsset(asset.id)}
                     >
-                      <td className="admin-thumb-cell">
+                      <td className="admin-thumb-cell" data-label="Preview">
                         <div className="admin-thumb">
                           {asset.fileType === 'PDF' ? (
                             <span className="mono-label">PDF</span>
@@ -496,15 +504,15 @@ export default function AdminMediaPage() {
                           )}
                         </div>
                       </td>
-                      <td>
+                      <td className="admin-cell-primary" data-label="File Name">
                         <strong>{asset.fileName}</strong>
                       </td>
-                      <td>{asset.folder}</td>
-                      <td className="admin-mono-cell">{asset.fileType}</td>
-                      <td className="admin-mono-cell">
+                      <td data-label="Folder">{asset.folder}</td>
+                      <td className="admin-mono-cell" data-label="Type">{asset.fileType}</td>
+                      <td className="admin-mono-cell" data-label="Size">
                         {formatBytes(asset.sizeBytes)}
                       </td>
-                      <td className="admin-mono-cell">{asset.dimensions}</td>
+                      <td className="admin-mono-cell" data-label="Dimensions">{asset.dimensions}</td>
                     </tr>
                   )
                 })}
@@ -518,6 +526,7 @@ export default function AdminMediaPage() {
         <section
           aria-labelledby="selected-asset-heading"
           className="admin-card admin-panel"
+          ref={detailsSectionRef}
         >
           <div className="admin-panel-header">
             <div>

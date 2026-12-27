@@ -2675,6 +2675,40 @@
   .portfolio-loader-corner--br {
     right: 1rem;
   }
+
+  .admin-auth-gate,
+  .admin-login-shell {
+    padding: 0.85rem;
+  }
+
+  .admin-auth-gate-card,
+  .admin-login-frame {
+    padding: 1.35rem 1.1rem;
+    border-radius: 20px;
+  }
+
+  .admin-login-title {
+    font-size: 1.25rem;
+  }
+
+  .admin-login-field input {
+    font-size: 1rem;
+  }
+
+  .admin-login-footer {
+    flex-wrap: wrap;
+    gap: 0.6rem 1rem;
+  }
+
+  .admin-turnstile-slot {
+    overflow-x: auto;
+    max-width: 100%;
+  }
+
+  .admin-account-summary {
+    padding: 0.75rem;
+    gap: 0.65rem 1rem;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

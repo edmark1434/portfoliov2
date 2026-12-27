@@ -204,7 +204,7 @@ export default function AdminLabsPage() {
         </div>
 
         <div className="admin-table-wrap">
-          <table className="admin-table">
+          <table className="admin-table admin-table--responsive">
             <thead>
               <tr>
                 <th>Lab Name</th>
@@ -215,7 +215,7 @@ export default function AdminLabsPage() {
             </thead>
             <tbody>
               {filtered.length === 0 ? (
-                <tr>
+                <tr className="admin-empty-row">
                   <td className="admin-empty-cell" colSpan={4}>
                     No labs match your current search or filters.
                   </td>
@@ -223,7 +223,7 @@ export default function AdminLabsPage() {
               ) : (
                 filtered.map((lab) => (
                   <tr key={lab.id}>
-                    <td>
+                    <td className="admin-cell-primary" data-label="Lab Name">
                       <div className="admin-project-cell">
                         <button
                           className="admin-project-title admin-inline-btn"
@@ -245,15 +245,15 @@ export default function AdminLabsPage() {
                         /labs/{lab.slug} · {lab.visibility}
                       </div>
                     </td>
-                    <td>{lab.category}</td>
-                    <td>
+                    <td data-label="Category">{lab.category}</td>
+                    <td data-label="Status">
                       <span
                         className={`admin-status admin-status--${lab.status.toLowerCase()}`}
                       >
                         {lab.status}
                       </span>
                     </td>
-                    <td className="admin-td-right">
+                    <td className="admin-td-right admin-cell-actions" data-label="Actions">
                       <div className="admin-row-actions">
                         <button
                           className="admin-inline-btn"
